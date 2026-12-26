@@ -72,6 +72,8 @@ const SECRET_RULES = [
   ['Twilio API key', /(?<![A-Za-z0-9_])SK[0-9a-fA-F]{32}(?![A-Za-z0-9_])/g],
   // Mailchimp API keys append an -us data-centre suffix to 32 hex characters.
   ['Mailchimp API key', /(?<![A-Za-z0-9_-])[0-9a-fA-F]{32}-us[0-9]{1,2}(?![A-Za-z0-9_-])/g],
+  // Mailgun private API keys use a key- prefix followed by 32 hexadecimal characters.
+  ['Mailgun private API key', /(?<![A-Za-z0-9_-])key-[0-9a-fA-F]{32}(?![A-Za-z0-9_-])/g],
   ['SendGrid key', /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?=[^A-Za-z0-9_-]|$)/g],
   // The encoded JSON payload is bounded; the last 43 characters are the secret.
   // Sentry user tokens carry the sntryu_ prefix and a 64-character lowercase hexadecimal body.
