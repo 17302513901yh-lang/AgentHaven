@@ -135,6 +135,8 @@ const SECRET_RULES = [
   // CircleCI's typed personal/project tokens contain a base58 UUID and a
   // 40-character hexadecimal credential. Require complete token boundaries.
   ['CircleCI API token', /(?<![A-Za-z0-9_-])CCIP(?:AT|RJ)_[1-9A-HJ-NP-Za-km-z]{20,30}_[0-9a-fA-F]{40}(?![A-Za-z0-9_-])/g],
+  // GitLab agent-for-Kubernetes authentication tokens carry a fixed glagent- prefix.
+  ['GitLab Kubernetes agent token', /(?<![A-Za-z0-9_.-])glagent-[A-Za-z0-9_-]{50}(?![A-Za-z0-9_.-])/g],
   ['GitLab runner authentication token', /(?<![A-Za-z0-9_-])(?:glrt|glrtr)-[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_-])/g],
   // GitLab pipeline trigger tokens use the distinct glptt- prefix. Require
   // a mixed-case opaque payload to avoid masking identifiers from docs.
