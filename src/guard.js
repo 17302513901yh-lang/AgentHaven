@@ -160,6 +160,10 @@ const SECRET_RULES = [
   ['Telegram bot token', /(?<!\d)\d{8,16}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g, isTelegramBotToken],
   // OpenShift authentication bearer tokens have the distinctive sha256~ prefix.
   ['OpenShift user token', /(?<![A-Za-z0-9_-])sha256~[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g],
+  ['Telegram bot token', /(?<!\d)\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g],
+  // SigV4 presigned URLs grant time-limited object access. Their hex-only
+  // signatures may evade entropy-based rules, so mask the precise query value.
+  ['AWS presigned URL signature', /(?<=X-Amz-Signature=)[a-f0-9]{64}(?![A-Za-z0-9_%])/gi],
   ['AWS access key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g],
   // Azure DevOps PATs are 84 alphanumerics with AZDO at offset 75 (Microsoft format).
   ['Azure DevOps PAT', /(?<![A-Za-z0-9_-])[A-Za-z0-9]{75}AZDO[A-Za-z0-9]{5}(?![A-Za-z0-9_-])/g],
