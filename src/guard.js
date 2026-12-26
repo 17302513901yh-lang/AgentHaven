@@ -176,6 +176,9 @@ const SECRET_RULES = [
   // Google OAuth client secrets have a GOCSPX- prefix and 28 opaque characters.
   // Require token boundaries so no partial credentials are marked as removed.
   ['Google OAuth client secret', /(?<![A-Za-z0-9_-])GOCSPX-[A-Za-z0-9_-]{28}(?![A-Za-z0-9_-])/g],
+  // Azure Storage SAS query signatures authorize temporary resource access.
+  // Match the storage endpoint and replace only the signature, preserving URL context.
+  ['Azure Storage SAS signature', /(?<![A-Za-z0-9_.-])(https:\/\/[a-z0-9-]+\.(?:blob|dfs|file|queue|table)\.core\.windows\.net\/[^\s?#]*\?(?:[^\s#&]*&)*sig=)([A-Za-z0-9+/%=]{40,128})(?![A-Za-z0-9+/%=])/gi],
   ['Azure Storage account key', /(?<![A-Za-z0-9_])(AccountKey[ \t]*=[ \t]*)[A-Za-z0-9+/]{86}==(?=[^A-Za-z0-9+/=]|$)/gi],
   // Inngest signing keys authenticate server requests; require a complete 64-hex signing value instead of matching a prefix.
   ['Inngest signing key', /(?<![A-Za-z0-9_-])signkey-(?:prod|test|dev)-[a-fA-F0-9]{64}(?![A-Za-z0-9_-])/g],
@@ -375,6 +378,13 @@ function inspect(input) {
       if (valid && !valid(m[0])) return m[0];
       secrets.push(kind);
       return redaction(kind, m);
+      // Keep the key name or URL around a password, replace only the secret itself.
+      if (kind === 'password') return `${m[1]}[secret removed]`;
+      if (kind === 'connection string password') return `${m[1]}[secret removed]${m[3]}`;
+      if (kind === 'authorization token') return `${m[1]}[authorization token removed]`;
+      if (kind === 'Azure Storage account key') return `${m[1]}[Azure Storage account key removed]`;
+      if (kind === 'Azure Storage SAS signature') return `${m[1]}[Azure Storage SAS signature removed]`;
+      return `[${kind} removed]`;
     });
   }
   text = redactDisguised(text, secrets);
