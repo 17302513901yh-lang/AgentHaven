@@ -3,6 +3,21 @@
 All notable changes to AgentHaven. Full notes for each version are in [`docs/releases/`](docs/releases/),
 and the installers are on the [Releases page](https://github.com/laaielichter/AgentHaven/releases).
 
+## Unreleased
+
+- **Duplicate work is recognised before two agents do it twice** (`find_duplicates`, `agenthaven task duplicates`, `GET /api/duplicates`): `create_task` names tasks that look like the same work and refuses them with `unique`; claiming a task says when another agent is already on something alike. (#329)
+- **One list of decisions for people** (`decision_queue`, `agenthaven decisions`, *Waiting for you* in the dashboard): questions, reviews, budgets, escalations, quarantined notes and a stopped landing queue, one entry per task, with what holds up the most work first. (#332)
+- **Who does what well** (`agent_performance`, `match_agents`, `agenthaven performance`, `agenthaven match`): scores from this board's own log, corrected for few results and hard areas, and a suggestion of who fits a task. Nothing is assigned. (#331)
+- **The longest chain goes first:** among tasks of the same priority, `next_task`, the ready queue and the brief now prefer the one that the longest chain of unfinished work waits for; the dashboard shows that chain. (#323)
+- **A portable resume snapshot** (`get_context {resume: true}`, `agenthaven task resume`, `agenthaven.resume/v1`) to continue another agent's work, and handoffs to a skill now look for every required skill and free files. A task with open dependencies or subtasks, or one that is done, can no longer be handed to an agent. (#324)
+- **`landing_forecast` warns about removed packages:** a package that one branch removes from `package.json` while another branch starts importing it. (#325)
+- **Windows: agents that write at the same moment no longer get a bare `EPERM`;** they wait their turn, as on other systems. (#330)
+- **Guard recognises 33 more kinds of credential** (112 in total) and redacts `X-API-Key` and `X-Auth-Token` headers, `Cookie` headers inside quoted shell arguments, `session_token` assignments and one- and two-character passwords in URLs. Ordinary names after a known prefix stay readable. Thanks to @jdotc1! (#153, #154, #157, #158, #160, #164, #169, #171, #172, #187, #189, #190, #191, #194, #199, #205, #208, #212, #213, #215, #216, #217, #221, #227, #228, #229, #230, #231, #232, #233, #234, #235, #237, #238, #240, #242, #244, #327)
+- **Another website can no longer make your browser call the local API with a GET request,** which could mark your inbox as read. Thanks to @jdotc1! (#173)
+- **"Share as files" in the dashboard refuses a folder that another workspace already shares,** like `agenthaven link` does. Thanks to @abhicodes-007! (#279, #281)
+- **`agenthaven checks` with a misspelled `--workspace` refuses** instead of saving the checks in a new workspace. Thanks to @tony88pisa! (#261, #267, #322)
+- **A competition study, a list of 150 failure scenarios and reproducible benchmarks** ([COMPETITION.md](COMPETITION.md), [BENCHMARKS.md](BENCHMARKS.md)), negative results included. (#326)
+
 ## 0.10.3
 
 - Thanks to @ocakciomursel-pixel for refusing a file when sharing a workboard (#278, #311), to @kannan3520 and to @abhicodes-007 for their fixes (#273, #275).

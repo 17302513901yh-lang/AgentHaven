@@ -1,22 +1,16 @@
 # Coordination benchmarks
 
-Linux x64, Node 24.24.0, synthetic data, 26 December 2026. Local combination of base 4089af9 with PR #323 (83e3656) and PR #324 (1259daa). PR #325 was separately integrated for the final 378-test run. GitHub CI and release status must be checked separately.
+Synthetic data, no model calls. The tables below were measured on 26 December 2026 (Linux x64, Node 24.24.0); a second run on 27 December 2026 with everything combined is given where it differs. One machine, so compare the shape, not the milliseconds.
 
 ## Reproduce
 
-On a disposable checkout containing this document and both feature changes run `node bench/coordination.js`. If either change has yet to land, use a fresh temporary clone of the evidence branch and merge the missing PR heads there before running. Never run these merges on a user's working branch.
-
 ```sh
-git clone --branch docs/coordination-evidence https://github.com/laaielichter/AgentHaven.git ah-benchmark
-cd ah-benchmark
-git fetch origin pull/323/head:route pull/324/head:resume
-git merge --no-edit route
-git merge --no-edit resume
-node bench/coordination.js
-node --test test/schedule.test.js test/resume.test.js
+node bench/coordination.js   # scheduling, latency and context size
+node bench/match.js          # how often match_agents suggests the best agent
+node --test test/schedule.test.js test/resume.test.js test/duplicates.test.js test/store-contention.test.js
 ```
 
-Record the fetched SHAs. Moving PR heads may change the result. The benchmark uses its own temporary data directory and removes only that directory. No model calls, installs or remote services are needed for measurement.
+The benchmarks use their own temporary folder and remove only that. Record the commit, the machine and the Node version with your results.
 
 ## Query latency in milliseconds
 
@@ -32,7 +26,7 @@ One untimed warm-up, 100 serial measurements per row, nearest-rank percentiles. 
 | Memory wave | 10000 | 8.740 | 16.508 | 25.516 | 1062.844 | 222 | — |
 | Memory wave | 100000 | 202.533 | 264.058 | 297.932 | 25285.726 | 501 | — |
 
-A memory wave builds one index and ready list, then slices that list for 1, 5, 10, 25, 50, 100, 250 and 1000 simulated slots. It checks unique selected IDs. It omits process contention, IO, file checks, skills and writes. The separate claim test releases five real child processes from a barrier and asserts one lease for one root. No 1000-writer guarantee. The store missed the 100 ms p95 target at 10000 tasks. Persistent 100000-task latency, crash durability, dashboard latency, integration throughput and lost-update rates remain unmeasured.
+A memory wave builds one index and ready list, then slices that list for 1, 5, 10, 25, 50, 100, 250 and 1000 simulated slots. It checks unique selected IDs. It omits process contention, IO, file checks, skills and writes. The separate claim test releases five real child processes from a barrier and asserts one lease for one root. No 1000-writer guarantee. The store missed the 100 ms p95 target at 10000 tasks. The second run (Node 22.24.0, 2 cores) missed it as well: p50 100 ms, p95 126 ms at 10000 tasks, 16 ms p95 at 1000. Persistent 100000-task latency, crash durability, dashboard latency, integration throughput and lost-update rates remain unmeasured.
 
 ## Paired experiment and counterexample
 
@@ -48,3 +42,26 @@ Both assessments returned verified=false. The supplied observations contradict a
 ## Context bytes
 
 Serialized Store.getContext versus Store.resumePacket on a fixture with one open criterion. With no comments: 829 vs 580 bytes. With 20 repetitive discussion comments: 39448 vs 581 bytes. Full context includes comments both on the task and in recentComments. The packet omits them. Inspect the original if they carry decisions. No claim about tokens, cost or equivalent decision quality follows from these byte counts.
+
+## Duplicate work
+
+`find_duplicates` on the titles of all 249 pull requests of this repository (bots excluded, titles only): 10 pairs reported. Judged by hand, 8 were the same work, 1 a CLI fix and its API twin, 1 a false alarm (#130 and #132, two different providers in otherwise equal titles). Missed, among others: #145 and #208, the same rule in other words. The number of missed pairs was not counted, so no recall is claimed. On 5,000 generated tasks all pairs took 395 ms and one task 9 ms.
+
+Six processes that add the same task at once with `unique`: added once, five refused.
+
+## Suggesting an agent
+
+`node bench/match.js`: three simulated agents whose work is accepted at once 85%, 65% and 50% of the time, 200 boards per row. Guessing would be right on 33%.
+
+| Results per agent | Best agent suggested |
+|---:|---:|
+| 2 | 35% |
+| 5 | 63% |
+| 10 | 81% |
+| 20 | 92% |
+
+With few results the suggestion is a guess, and the answer says so. Real agents were not measured.
+
+## Many writers
+
+Eight processes that each write 20 notes to one workspace: 160 saved, none lost, none refused. This is a test, not a guarantee for hundreds of writers.
