@@ -8,6 +8,7 @@ const archive = require('./archive');
 const links = require('./links');
 const duplicates = require('./duplicates');
 const performance = require('./performance');
+const decisions = require('./decisions');
 const landing = require('./landing');
 
 const str = (description) => ({ type: 'string', description });
@@ -52,6 +53,9 @@ const EXTRA = [
   { name: 'match_agents', description: 'Who fits a task: the agents that may take it now (skills, online, files free), ranked by their results in this kind of work and what they have in hand, with the blockers of the others. A suggestion: it assigns nothing and starts no agent.',
     inputSchema: { type: 'object', properties: { ...id, limit: { type: 'integer', minimum: 1, maximum: performance.LIMITS.max, description: 'Agents (default 5)' } }, required: ['id'] },
     run: (s, a) => performance.match(s, a.id, { limit: a.limit }) },
+  { name: 'decision_queue', description: 'What waits for a person or the lead, in one list and one entry per task: questions, reviews, budgets, escalations, quarantined notes and a stopped landing queue. Sorted by priority and by how many tasks wait for it, with the call that decides each one.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: decisions.LIMITS.max, description: 'Entries (default 20)' } } },
+    run: (s, a) => decisions.decisions(s, { limit: a.limit }) },
   { name: 'land_task', description: 'Put your finished task (done, and approved when it needs review) in the landing queue: AgentHaven merges its branch onto the current target in a scratch worktree, runs the checks on the merged result and lands it only when green. A conflict or failing check comes back to you as a task with the exact context. Then call run_landing.',
     inputSchema: { type: 'object', properties: { ...id, branch: str('Only for a task without a worktree: the branch its work is on'), remove: { type: 'boolean', description: 'Take the task out of the queue instead' } }, required: ['id'] },
     run: (s, a, actor) => (a.remove ? landing.dequeue(s, a.id, { actor }) : landing.enqueue(s, a.id, { actor, branch: a.branch })) },
@@ -81,8 +85,8 @@ function register({ TOOLS, PROFILES, READ_ONLY, IDEMPOTENT }) {
   PROFILES.review.push('landing_queue', 'landing_forecast');
   PROFILES.plan.push('link_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'list_archive', 'landing_forecast');
   PROFILES.team.push('list_reservations', 'stale_tasks');
-  PROFILES.lead.push('stale_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
-  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'find_duplicates', 'agent_performance', 'match_agents', 'landing_queue', 'landing_forecast']) READ_ONLY.add(name);
+  PROFILES.lead.push('decision_queue', 'stale_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
+  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'find_duplicates', 'agent_performance', 'match_agents', 'decision_queue', 'landing_queue', 'landing_forecast']) READ_ONLY.add(name);
   for (const name of ['release_files', 'link_tasks', 'land_task']) IDEMPOTENT.add(name); // queueing a queued task answers with its place
 
   const create = TOOLS.find((t) => t.name === 'create_task');

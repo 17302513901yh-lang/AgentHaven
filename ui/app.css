@@ -141,6 +141,7 @@ fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 10px}legend{
 .goal-bar[hidden]{display:none}.goal-bar.done{background:color-mix(in srgb,var(--ok) 25%,var(--panel))}
 .card.escalated{border-color:var(--bad);box-shadow:0 0 0 2px color-mix(in srgb,var(--bad) 25%,transparent)}
 .inbox li{display:grid;gap:4px}.inbox .kind{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--info);font-weight:700}
+#decisions{max-height:min(70vh,720px)}.decisions .need{display:grid;gap:4px}.decisions .need .row{flex-wrap:wrap}.decisions .head{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.decisions .head a{font-weight:600;color:var(--ink)}
 .inbox li>*{min-width:0;overflow-wrap:anywhere}.inbox .row{width:100%}.inbox .row input{flex:1;min-width:0}.inbox .row button{padding:2px 10px;font-size:12px}
 .subtasks{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:4px;font-size:13px}
 .thread li.k-question{border-color:var(--warn)}.thread li.k-escalation{border-color:var(--bad)}

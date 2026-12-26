@@ -13,6 +13,7 @@ const workboard = require('./workboard');
 const dreams = require('./dream');
 const duplicates = require('./duplicates');
 const performance = require('./performance');
+const { decisions } = require('./decisions');
 const checks = require('./checks');
 const gitx = require('./git');
 const connect = require('./connect');
@@ -125,6 +126,7 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
       ? board.pageTasks(a.s, { status: q.get('status') || undefined, assignee: q.get('assignee') || undefined, ready: q.get('ready') ?? undefined, limit: q.get('limit') ?? undefined, cursor: q.get('cursor') ?? undefined, fields: q.get('fields') ?? undefined, actor: a.actor })
       : a.s.listTasks({ status: q.get('status') || undefined, assignee: q.get('assignee') || undefined }))],
     ['POST', /^\/api\/tasks$/, (q, b, a) => board.createTask(a.s, { ...b, actor: a.actor })],
+    ['GET', /^\/api\/decisions$/, (q, b, a) => decisions(a.s, { limit: q.has('limit') ? Number(q.get('limit')) : undefined })],
     ['GET', /^\/api\/duplicates$/, (q, b, a) => {
       const number = (k) => (q.has(k) ? Number(q.get(k)) : undefined);
       return duplicates.find(a.s, { id: q.get('id') ?? undefined, title: q.get('title') ?? undefined, description: q.get('description') ?? undefined,
