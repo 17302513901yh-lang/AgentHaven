@@ -228,6 +228,8 @@ const SECRET_RULES = [
   ['Hugging Face token', /\bhf_[A-Za-z0-9]{30,}/g],
   // RubyGems API credentials carry a rubygems_ prefix followed by 48 hex characters. Require the complete token to avoid matching unrelated RubyGems mentions.
   ['RubyGems API key', /(?<![A-Za-z0-9_])rubygems_[a-fA-F0-9]{48}(?![A-Za-z0-9_])/g],
+  // Clojars deploy tokens contain 30 random bytes as lowercase hex after CLOJARS_.
+  ['Clojars deploy token', /(?<![A-Za-z0-9_.-])CLOJARS_[0-9a-f]{60}(?![A-Za-z0-9_.-])/g],
   ['npm token', /\bnpm_[A-Za-z0-9]{36}\b/g],
   // Airtable personal access tokens contain a 17-character ID (pat + 14)
   // and a separate 64-character secret; redact both components together.
