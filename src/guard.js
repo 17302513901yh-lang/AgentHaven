@@ -145,6 +145,8 @@ const SECRET_RULES = [
   // New Relic User API keys are NRAK-prefixed; the 27-character body is bounded.
   ['New Relic user API key', /(?<![A-Za-z0-9_-])NRAK-[A-Za-z0-9]{27}(?![A-Za-z0-9_-])/g],
   ['DigitalOcean token', /(?<![A-Za-z0-9_])(?:dop|doo|dor)_v1_[0-9a-f]{64}(?![A-Za-z0-9_])/g],
+  // Dropbox short-lived tokens have sl. or sl.u. prefixes; size is opaque and unbounded.
+  ['Dropbox OAuth access token', /(?<![A-Za-z0-9_.-])sl\.(?:u\.)?[A-Za-z0-9_-]{50,}(?![A-Za-z0-9_-])/g],
   // Doppler publishes strict formats for its CLI, personal, service, service
   // account, identity, SCIM and audit tokens; service tokens may include an
   // environment segment. Require full tokens, never match a token prefix.
