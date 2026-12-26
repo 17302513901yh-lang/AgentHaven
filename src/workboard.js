@@ -13,7 +13,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { Store, STATUSES, LEASE_MS } = require('./store');
+const { Store, STATUSES, LEASE_MS, sharing, patient } = require('./store');
 const dreams = require('./dream');
 const duplicates = require('./duplicates');
 const { inspect } = require('./guard');
@@ -548,7 +548,7 @@ function applyLine(store, raw) {
 function writeAtomic(file, text) {
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, file);
+  try { patient(() => fs.renameSync(tmp, file)); } catch (err) { fs.rmSync(tmp, { force: true }); throw err; }
 }
 
 const readOr = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch (err) { if (err.code === 'ENOENT') return null; throw err; } };
@@ -581,7 +581,7 @@ function lockFolder(dir, waitMs = 5000) {
   const deadline = Date.now() + waitMs;
   for (;;) {
     try { fs.mkdirSync(lock); return () => { try { fs.rmdirSync(lock); } catch { /* already gone */ } }; } catch (err) {
-      if (err.code !== 'EEXIST') throw err;
+      if (err.code !== 'EEXIST' && !sharing(err)) throw err;
       try {
         if (Date.now() - fs.statSync(lock).mtimeMs > SYNC_LOCK_STALE_MS) { fs.rmdirSync(lock); continue; }
       } catch { /* lock vanished, retry */ }

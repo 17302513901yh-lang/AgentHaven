@@ -207,6 +207,21 @@ function upgradeTask(t) {
   return t;
 }
 
+// On Windows a file or folder that another process is deleting, replacing or
+// reading answers EPERM, EACCES or EBUSY for a moment. With several agents on one
+// workspace that is waiting in line, not a missing permission.
+const sharing = (err) => process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(err.code);
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function patient(fn, ms = 2000) {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    try { return fn(); } catch (err) {
+      if (!sharing(err) || Date.now() > deadline) throw err; // a real permission problem keeps its own error
+      pause(15);
+    }
+  }
+}
+
 class Store {
   constructor({ dataDir = defaultDataDir(), workspace = 'default', leaseMs = LEASE_MS, now = () => Date.now() } = {}) {
     if (!WORKSPACE_RE.test(workspace)) throw new ValidationError('invalid workspace name');
@@ -223,7 +238,7 @@ class Store {
   read() {
     let data;
     let raw = null;
-    try { raw = fs.readFileSync(this.file, 'utf8'); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    try { raw = patient(() => fs.readFileSync(this.file, 'utf8')); } catch (err) { if (err.code !== 'ENOENT') throw err; }
     if (raw === null) data = {};
     else {
       try { data = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch (err) { throw this.damaged(err.message); }
@@ -271,7 +286,7 @@ class Store {
     const tmp = `${this.file}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
     this.rotateBackup();
-    fs.renameSync(tmp, this.file);
+    try { patient(() => fs.renameSync(tmp, this.file)); } catch (err) { fs.rmSync(tmp, { force: true }); throw err; }
   }
 
   // Keeps the previous version as `<workspace>.json.bak`. A write only happens
@@ -297,12 +312,12 @@ class Store {
     const deadline = Date.now() + 5000;
     for (;;) {
       try { fs.mkdirSync(lock); break; } catch (err) {
-        if (err.code !== 'EEXIST') throw err;
+        if (err.code !== 'EEXIST' && !sharing(err)) throw err;
         try { // stale lock (crashed process)
           if (Date.now() - fs.statSync(lock).mtimeMs > 10000) { fs.rmdirSync(lock); continue; }
         } catch { /* lock vanished, retry */ }
-        if (Date.now() > deadline) throw new Error('workspace is busy, try again');
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15);
+        if (Date.now() > deadline) throw err.code === 'EEXIST' ? new Error('workspace is busy, try again') : err;
+        pause(15);
       }
     }
     const mine = Store.stamp(lock);
@@ -320,14 +335,15 @@ class Store {
       return result;
     } finally {
       // Remove the lock only while it is still the one this process made.
-      if (Store.stamp(lock) === mine) fs.rmdirSync(lock);
+      // The change is saved by now: a lock that cannot be removed goes stale by itself and must not make it look failed.
+      if (Store.stamp(lock) === mine) try { patient(() => fs.rmdirSync(lock)); } catch { /* broken as stale after 10 seconds */ }
     }
   }
 
   // Identity of a file or folder as it is on disk now: changes when it is replaced or written.
   static stamp(file) {
     try {
-      const s = fs.statSync(file, { bigint: true });
+      const s = patient(() => fs.statSync(file, { bigint: true }));
       return `${s.ino}:${s.mtimeNs}:${s.birthtimeNs}:${s.size}`;
     } catch (err) {
       if (err.code === 'ENOENT') return null;
@@ -1466,7 +1482,7 @@ class Store {
 require('./guard').install(Store);
 
 module.exports = { ESCALATE_AT, Store, ConflictError, ValidationError, NotFoundError, STATUSES, ACTIVE, AGENT_KINDS, defaultDataDir, overlaps, normFile };
-Object.assign(module.exports, { relFile, relInside, foldCase, isReservedKey, assertPlainPath, LEASE_MS, HUMAN_SETTINGS });
+Object.assign(module.exports, { relFile, relInside, foldCase, isReservedKey, assertPlainPath, LEASE_MS, HUMAN_SETTINGS, sharing, patient });
 
 // Reservations, stale-work recovery, the archive, links and the Definition of Done (after the exports: they require this file).
 require('./extensions').install(Store);
