@@ -190,6 +190,8 @@ const SECRET_RULES = [
   // SigV4 presigned URLs grant time-limited object access. Their hex-only
   // signatures may evade entropy-based rules, so mask the precise query value.
   ['AWS presigned URL signature', /(?<=X-Amz-Signature=)[a-f0-9]{64}(?![A-Za-z0-9_%])/gi],
+  // Bedrock long-term bearer keys use ABSK and a bounded base64 body.
+  ['Amazon Bedrock API key', /(?<![A-Za-z0-9_+/=.-])ABSK[A-Za-z0-9+/]{109,269}={0,2}(?![A-Za-z0-9_+/=.-])/g],
   ['AWS access key', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g],
   // Azure DevOps PATs are 84 alphanumerics with AZDO at offset 75 (Microsoft format).
   ['Azure DevOps PAT', /(?<![A-Za-z0-9_-])[A-Za-z0-9]{75}AZDO[A-Za-z0-9]{5}(?![A-Za-z0-9_-])/g],
