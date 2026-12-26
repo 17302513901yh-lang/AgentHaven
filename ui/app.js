@@ -139,6 +139,28 @@ function renderAgents() {
   sel.replaceChildren(el('option', { value: '', textContent: 'All agents' }), ...agents.map((a) => el('option', { value: a.name, textContent: a.name, selected: a.name === cur })));
 }
 
+function renderChain(chain) {
+  const panel = $('#chain');
+  panel.hidden = !chain || (!chain.unresolved && chain.length < 2);
+  if (panel.hidden) return;
+  const byId = new Map(tasks.map(t => [t.id, t]));
+  const label = chain.unresolved ? 'Dependency cycle · check dependencies and split parents'
+    : `Longest chain · ${chain.length} tasks`;
+  const items = chain.path.map(id => byId.get(id));
+  // Stats and tasks may have crossed a write during refresh.
+  if (items.some(t => !t || t.status === 'done')) { panel.hidden = true; return; }
+  const signature = JSON.stringify([label, items.map(t => [t.id, t.title, t.status])]);
+  if (panel.dataset.signature === signature) return;
+  panel.dataset.signature = signature;
+  panel.replaceChildren(el('strong', { textContent: label }));
+  for (const t of items) {
+    panel.append(el('button', { type: 'button', className: 'ghost', textContent: t.title,
+      title: t.status, onclick: () => openTask(t.id) }));
+    if (t !== items.at(-1)) panel.append('→');
+  }
+  if (chain.length > items.length) panel.append(`+${chain.length - items.length} more`);
+}
+
 async function render() {
   const q = $('#note-search').value.trim();
   const [t, notes, activity, claims, ag, stats] = await Promise.all([
@@ -146,6 +168,7 @@ async function render() {
   ]);
   tasks = t; agents = ag;
   renderStats(stats);
+  renderChain(stats.dependencyChain);
   renderTeam(stats);
   await renderInbox();
   renderAgents();
@@ -348,7 +371,7 @@ $('#task-form').addEventListener('submit', (e) => {
   const t = editing;
   const run = t.id
     ? () => api(`/api/tasks/${t.id}`, { method: 'PATCH', body: { ...body, version: t.version, status: f.status.value, assignee: f.assignee.value.trim() || null } })
-    : () => api('/api/tasks', { method: 'POST', body });
+    : () => createTask(body);
   act(run).then((ok) => { if (ok) { $('#task-dialog').close(); if (!t.id) $('#task-title').value = ''; } });
 });
 $('#crit-add').addEventListener('click', () => {
@@ -375,7 +398,8 @@ async function answer(taskId, qid, text) {
     await api(`/api/tasks/${taskId}/answers`, { method: 'POST', body: { question: qid, answer: text } });
     if (editing?.id === taskId) { editing = await api(`/api/tasks/${taskId}`); fillDialog(editing); selectTab('comments'); }
     refresh(true);
-  } catch (err) { showError(err); }
+    return true;
+  } catch (err) { showError(err); return false; }
 }
 $('#question-add').addEventListener('click', async () => {
   const text = $('#comment-new').value.trim();
@@ -417,6 +441,17 @@ $('#dlg-delete').addEventListener('click', () => {
 });
 $('#task-dialog').addEventListener('close', () => { editing = null; if (pending) refresh(); });
 
+// A new task that looks like one on the board: say so, and let the person open the other one.
+async function createTask(body) {
+  const made = await api('/api/tasks', { method: 'POST', body });
+  const twins = made.similar || [];
+  $('#similar-banner').hidden = !twins.length;
+  $('#similar-list').replaceChildren(...twins.slice(0, 3).map((t) => el('button', { type: 'button', className: 'ghost inline-btn',
+    textContent: `${t.title} (${LABELS[t.status]}${t.assignee ? `, ${t.assignee}` : ''})`, onclick: () => openTask(t.id) })));
+  return made;
+}
+$('#similar-ok').addEventListener('click', () => { $('#similar-banner').hidden = true; });
+
 // ---- quick add, notes, filters -----------------------------------------------------
 
 $('#new-task').addEventListener('submit', (e) => {
@@ -424,7 +459,7 @@ $('#new-task').addEventListener('submit', (e) => {
   const title = e.target.title.value;
   const priority = Number(e.target.priority.value);
   e.target.title.value = '';
-  act(() => api('/api/tasks', { method: 'POST', body: { title, priority } }));
+  act(() => createTask({ title, priority }));
 });
 $('#new-task-more').addEventListener('click', () => openTask(null));
 $('#new-note').addEventListener('submit', (e) => {
@@ -523,18 +558,79 @@ function renderTeam(s) {
   if (!$('#goal-edit').open) { $('#goal-text').value = s.goal?.text || ''; $('#goal-done').value = s.goal?.doneWhen || ''; }
 }
 
+// Decisions: one entry per task, most urgent first, each decided where it is shown.
+const NEED = { budget: '💰 Budget', question: '❓ Question', review: '👀 Review', escalation: '⚠ Escalated', landing: '🛬 Landing queue', quarantine: '🛡 Quarantined note' };
+const openLink = (t) => el('a', { href: '#', textContent: t.title, onclick: (e) => { e.preventDefault(); openTask(t.id); } });
+function needView(d, n) {
+  const t = d.task;
+  const post = (url, body) => act(() => api(url, { method: 'POST', body }));
+  // An input with a button next to it: Enter in the input presses the button.
+  const field = (placeholder, label, run, { required = true, value = '', type = 'text' } = {}) => {
+    const input = el('input', { type, placeholder, value, step: 'any', min: '0' });
+    input.setAttribute('aria-label', placeholder);
+    const go = () => { if (required && !input.value.trim()) { input.focus(); return; } const v = input.value; input.value = ''; Promise.resolve(run(v)).then((ok) => { if (ok === false) input.value = v; }); }; // refused: the text comes back
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    return [input, el('button', { type: 'button', textContent: label, onclick: go })];
+  };
+  const parts = [el('span', { className: 'kind', textContent: `${NEED[n.kind] || n.kind}${n.from ? ` · ${n.from}` : n.by ? ` · ${n.by}` : ''}` }), el('span', { textContent: n.text })];
+  if (n.kind === 'question') parts.push(el('span', { className: 'row' }, field('Your answer', 'Answer', (v) => answer(t.id, n.question, v))));
+  if (n.kind === 'budget') {
+    const unit = n.budget?.costUsd !== undefined && n.used.costUsd > n.budget.costUsd ? 'costUsd' : 'tokens';
+    parts.push(el('span', { className: 'row' }, field(unit === 'costUsd' ? 'New budget in USD' : 'New budget in tokens', 'Raise', (v) => act(() => { if (!(Number(v) > n.used[unit])) throw new Error(`${n.used[unit]} is spent already: the new budget must be higher`); return api(`/api/tasks/${t.id}`, { method: 'PATCH',
+      body: { version: t.version, budget: { ...n.budget, [unit]: Number(v) }, status: t.assignee ? 'doing' : 'todo' } }); }), { type: 'number' })));
+  }
+  if (n.kind === 'review') {
+    if (n.verification) parts.push(el('span', { className: 'm', textContent: `Verified: ${n.verification}` }));
+    const facts = [n.checks ? `Checks ${n.checks}` : null, n.protectedPaths.length ? `Protected: ${n.protectedPaths.join(', ')}` : null, n.cannotApproveYet ? `Cannot be approved yet: ${n.cannotApproveYet}` : null].filter(Boolean);
+    if (facts.length) parts.push(el('span', { className: 'm', textContent: facts.join(' · ') }));
+    parts.push(el('span', { className: 'row' }, el('button', { type: 'button', className: 'ok', textContent: 'Approve', disabled: Boolean(n.cannotApproveYet), onclick: () => post(`/api/tasks/${t.id}/review`, { approve: true }) }),
+      field('What has to change', 'Send back', (v) => post(`/api/tasks/${t.id}/review`, { approve: false, comment: v }))));
+  }
+  if (n.kind === 'escalation') parts.push(el('span', { className: 'row' }, field('What you decided', 'Resolve', (v) => post(`/api/tasks/${t.id}/resolve`, { note: v }))));
+  if (n.kind === 'quarantine') {
+    parts.push(el('span', { className: 'm', textContent: n.reasons.join('; ') }), el('span', { className: 'row' },
+      el('button', { type: 'button', className: 'ghost', textContent: 'Release', title: 'It is fine: show it to agents', onclick: () => post(`/api/notes/${n.note}/release`, {}) }),
+      el('button', { type: 'button', className: 'danger', textContent: 'Remove', onclick: () => post(`/api/notes/${n.note}/remove`, {}) })));
+  }
+  return el('div', { className: 'need' }, parts);
+}
+let decided = '';
+async function renderDecisions() {
+  const r = await api('/api/decisions?limit=10');
+  const list = $('#decisions');
+  const signature = JSON.stringify([workspace, r]);
+  // Text someone is typing survives a live update; the list catches up when they are done.
+  const typing = [...list.querySelectorAll('input')].some((x) => x.value.trim());
+  if (signature !== decided && !typing) {
+    decided = signature;
+    list.replaceChildren(...(r.decisions.length ? r.decisions.map((d) => el('li', {},
+      d.task || d.blocks ? el('span', { className: 'head' }, d.task ? openLink(d.task) : null, d.blocks ? el('span', { className: 'tag wait', textContent: `holds up ${d.blocks}`, title: `${d.blocks} unfinished task(s) wait for this` }) : null, d.since ? el('span', { className: 'm', textContent: ago(d.since) }) : null) : null,
+      d.needs.map((n) => needView(d, n)))) : [el('li', { className: 'empty', textContent: 'Nothing waits for a decision.' })]));
+  }
+  $('#decisions-count').hidden = !r.total;
+  $('#decisions-count').textContent = String(r.total);
+  $('#decisions-more').hidden = r.total <= r.decisions.length;
+  $('#decisions-more').textContent = `And ${r.total - r.decisions.length} more, less urgent.`;
+  return r.decisions.flatMap((d) => d.needs.map((n) => n.question || (n.kind === 'review' ? d.task.id : null)));
+}
+
 async function renderInbox() {
+  const shown = new Set(await renderDecisions());
   const r = await api('/api/inbox?markRead=false');
+  const questions = r.questions.filter((q) => !shown.has(q.id));
+  const reviews = r.reviews.filter((t) => !shown.has(t.id));
+  // What the list above already says is not repeated as a message.
+  const messages = r.messages.filter((m) => !['question', 'review-request', 'escalation'].includes(m.kind));
   const items = [
-    ...r.escalations.map((t) => el('li', {}, el('span', { className: 'kind', textContent: '⚠ Escalated' }), el('a', { href: '#', textContent: t.title, onclick: (e) => { e.preventDefault(); openTask(t.id); } }), el('span', { className: 'm', textContent: t.reason }))),
-    ...r.questions.map((q) => el('li', {}, el('span', { className: 'kind', textContent: `❓ ${q.from} asks` }), el('span', { textContent: q.text }), el('span', { className: 'm', textContent: q.title }),
+    ...questions.map((q) => el('li', {}, el('span', { className: 'kind', textContent: `❓ ${q.from} asks` }), el('span', { textContent: q.text }), el('span', { className: 'm', textContent: q.title }),
       el('span', { className: 'row' }, el('input', { placeholder: 'Answer', id: `ia-${q.id}` }), el('button', { type: 'button', textContent: 'Answer', onclick: () => answer(q.task, q.id, $(`#ia-${q.id}`).value) })))),
-    ...r.reviews.map((t) => el('li', {}, el('span', { className: 'kind', textContent: `👀 Review · ${t.by}` }), el('a', { href: '#', textContent: t.title, onclick: (e) => { e.preventDefault(); openTask(t.id); } }), t.verification ? el('span', { className: 'm', textContent: `Verified: ${t.verification}` }) : null)),
-    ...r.messages.slice(-8).reverse().map((m) => el('li', {}, el('span', { className: 'kind', textContent: `${m.kind} · ${m.from}` }), el('span', { textContent: m.body }), el('span', { className: 'm', textContent: ago(m.at) }))),
+    ...reviews.map((t) => el('li', {}, el('span', { className: 'kind', textContent: `👀 Review · ${t.by}` }), openLink(t), t.verification ? el('span', { className: 'm', textContent: `Verified: ${t.verification}` }) : null)),
+    ...messages.slice(-8).reverse().map((m) => el('li', {}, el('span', { className: 'kind', textContent: `${m.kind} · ${m.from}` }), el('span', { textContent: m.body }), el('span', { className: 'm', textContent: ago(m.at) }))),
   ];
-  $('#inbox').replaceChildren(...(items.length ? items : [el('li', { className: 'empty', textContent: 'Nothing needs you.' })]));
-  $('#inbox-count').hidden = !r.count;
-  $('#inbox-count').textContent = String(r.count);
+  const count = questions.length + reviews.length + messages.length + r.answers.length;
+  $('#inbox').replaceChildren(...(items.length ? items : [el('li', { className: 'empty', textContent: 'No new messages.' })]));
+  $('#inbox-count').hidden = !count;
+  $('#inbox-count').textContent = String(count);
 }
 $('#inbox-count').addEventListener('click', () => act(() => api('/api/inbox')));
 $('#inbox-count').title = 'Mark messages as read';

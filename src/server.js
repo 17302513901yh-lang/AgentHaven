@@ -8,9 +8,12 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { Store, defaultDataDir, isReservedKey } = require('./store');
+const { Store, ValidationError, defaultDataDir, isReservedKey } = require('./store');
 const workboard = require('./workboard');
 const dreams = require('./dream');
+const duplicates = require('./duplicates');
+const performance = require('./performance');
+const { decisions } = require('./decisions');
 const checks = require('./checks');
 const gitx = require('./git');
 const connect = require('./connect');
@@ -123,18 +126,31 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
       ? board.pageTasks(a.s, { status: q.get('status') || undefined, assignee: q.get('assignee') || undefined, ready: q.get('ready') ?? undefined, limit: q.get('limit') ?? undefined, cursor: q.get('cursor') ?? undefined, fields: q.get('fields') ?? undefined, actor: a.actor })
       : a.s.listTasks({ status: q.get('status') || undefined, assignee: q.get('assignee') || undefined }))],
     ['POST', /^\/api\/tasks$/, (q, b, a) => board.createTask(a.s, { ...b, actor: a.actor })],
+    ['GET', /^\/api\/decisions$/, (q, b, a) => decisions(a.s, { limit: q.has('limit') ? Number(q.get('limit')) : undefined })],
+    ['GET', /^\/api\/duplicates$/, (q, b, a) => {
+      const number = (k) => (q.has(k) ? Number(q.get(k)) : undefined);
+      return duplicates.find(a.s, { id: q.get('id') ?? undefined, title: q.get('title') ?? undefined, description: q.get('description') ?? undefined,
+        files: q.has('file') ? q.getAll('file') : undefined, limit: number('limit'), min: number('min') });
+    }],
     ['GET', /^\/api\/tasks\/next$/, (q, b, a) => a.s.nextTask({ actor: a.actor, claim: false })],
-    ['POST', /^\/api\/tasks\/next$/, (q, b, a) => { const r = a.s.nextTask({ actor: a.actor, claim: b.claim !== false, skills: b.skills }); if (r.task) r.task = lessons(a.s, r.task, a.actor); return r; }],
+    ['POST', /^\/api\/tasks\/next$/, (q, b, a) => { const r = a.s.nextTask({ actor: a.actor, claim: b.claim !== false, skills: b.skills }); if (r.task) r.task = lessons(a.s, duplicates.busy(a.s, r.task, a.actor), a.actor); return r; }],
     ['GET', /^\/api\/tasks\/([\w-]+)$/, (q, b, a, id) => lessons(a.s, a.s.getTask(id), a.actor)],
     ['PATCH', /^\/api\/tasks\/([\w-]+)$/, (q, b, a, id) => a.s.updateTask(id, { ...b, actor: a.actor })],
     ['DELETE', /^\/api\/tasks\/([\w-]+)$/, (q, b, a, id) => a.s.deleteTask(id, { version: q.has('version') ? Number(q.get('version')) : undefined, actor: a.actor })],
-    ['POST', /^\/api\/tasks\/([\w-]+)\/claim$/, (q, b, a, id) => lessons(a.s, a.s.claimTask(id, { actor: a.actor }), a.actor)],
+    ['POST', /^\/api\/tasks\/([\w-]+)\/claim$/, (q, b, a, id) => lessons(a.s, duplicates.busy(a.s, a.s.claimTask(id, { actor: a.actor }), a.actor), a.actor)],
     ['GET', /^\/api\/guard$/, (q, b, a) => a.s.guardLog({ limit: Number(q.get('limit')) || 50 })],
     ['POST', /^\/api\/notes\/([\w-]+)\/release$/, (q, b, a, id) => { humanOnly(a); return a.s.releaseNote(id, { actor: a.actor }); }],
     ['POST', /^\/api\/notes\/([\w-]+)\/remove$/, (q, b, a, id) => { humanOnly(a); return a.s.releaseNote(id, { actor: a.actor, remove: true }); }],
     ['GET', /^\/api\/inbox$/, (q, b, a) => a.s.inbox({ actor: a.actor, markRead: q.get('markRead') !== 'false' })],
     ['POST', /^\/api\/messages$/, (q, b, a) => a.s.sendMessage({ ...b, actor: a.actor })],
-    ['GET', /^\/api\/tasks\/([\w-]+)\/context$/, (q, b, a, id) => { const c = a.s.getContext(id, { actor: a.actor }); return { ...c, lessons: dreams.lessonsFor(a.s, c.task, { agent: a.actor }) }; }],
+    ['GET', /^\/api\/tasks\/([\w-]+)\/context$/, (q, b, a, id) => {
+      if (q.has('resume')) {
+        if (q.getAll('resume').length !== 1 || !['true', 'false'].includes(q.get('resume'))) throw new ValidationError('resume must be true or false');
+        if (q.get('resume') === 'true') return a.s.resumePacket(id);
+      }
+      const c = a.s.getContext(id, { actor: a.actor });
+      return { ...c, lessons: dreams.lessonsFor(a.s, c.task, { agent: a.actor }) };
+    }],
     ['POST', /^\/api\/tasks\/([\w-]+)\/questions$/, (q, b, a, id) => a.s.askQuestion(id, { ...b, to: b.to || 'anyone', actor: a.actor })],
     ['POST', /^\/api\/tasks\/([\w-]+)\/answers$/, (q, b, a, id) => a.s.answerQuestion(id, { ...b, actor: a.actor })],
     ['POST', /^\/api\/tasks\/([\w-]+)\/split$/, (q, b, a, id) => a.s.splitTask(id, { ...b, actor: a.actor })],
@@ -166,6 +182,8 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
     ['GET', /^\/api\/notes$/, (q, b, a) => a.s.listNotes({ query: q.get('q') || undefined })],
     ['POST', /^\/api\/notes$/, (q, b, a) => a.s.addNote({ ...b, actor: a.actor })],
     ['GET', /^\/api\/claims$/, (q, b, a) => a.s.fileClaims()],
+    ['GET', /^\/api\/agents\/performance$/, (q, b, a) => performance.report(a.s, { agent: q.get('agent') ?? undefined, area: q.get('area') ?? undefined, limit: q.has('limit') ? Number(q.get('limit')) : undefined })],
+    ['GET', /^\/api\/tasks\/([\w-]+)\/match$/, (q, b, a, id) => performance.match(a.s, id, { limit: q.has('limit') ? Number(q.get('limit')) : undefined })],
     ['GET', /^\/api\/agents$/, (q, b, a) => a.s.listAgents()],
     ['POST', /^\/api\/agents$/, (q, b, a) => a.s.registerAgent({ ...b, actor: a.actor })],
     ['POST', /^\/api\/heartbeat$/, (q, b, a) => a.s.heartbeat({ ...b, actor: a.actor })],
@@ -182,6 +200,15 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
       const dir = path.resolve(b.dir);
       const st = fs.statSync(dir, { throwIfNoEntry: false });
       if (st && !st.isDirectory()) throw Object.assign(new Error(`not a folder: ${dir}`), { code: 'INVALID' });
+      // One folder is one shared board. A second workspace linking the same
+      // folder would rewrite WORKBOARD.md for everyone already using it (#279).
+      for (const name of Store.listWorkspaces(dataDir)) {
+        if (name === a.s.workspace) continue;
+        const otherDir = new Store({ dataDir, workspace: name }).getSettings().workboardDir;
+        if (otherDir && path.resolve(otherDir) === dir) {
+          throw Object.assign(new Error(`folder ${dir} is already shared by workspace "${name}"; unlink it there first`), { code: 'CONFLICT' });
+        }
+      }
       fs.mkdirSync(dir, { recursive: true });
       a.s.setSettings({ workboardDir: dir, workboardResults: [] }, a.actor);
       workboard.syncOnce(a.s, dir);
@@ -245,12 +272,17 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
     const port = server.address().port;
     const allowedHosts = [`127.0.0.1:${port}`, `localhost:${port}`];
     if (!allowedHosts.includes(req.headers.host)) return send(403, { error: 'forbidden host' });
-    if (req.method !== 'GET' && req.headers.origin && !allowedHosts.map((h) => `http://${h}`).includes(req.headers.origin)) {
+    // Some GET routes mutate local state (e.g. marking inbox messages read),
+    // so Origin checks must not exempt GET requests.
+    if (req.headers.origin && !allowedHosts.map((h) => `http://${h}`).includes(req.headers.origin)) {
       return send(403, { error: 'forbidden origin' });
     }
     const url = new URL(req.url, `http://${req.headers.host}`);
 
     if (url.pathname.startsWith('/api/')) {
+      // Browser cross-site requests such as <img> GETs typically have no Origin.
+      // Fetch Metadata blocks those requests before route side effects execute.
+      if (req.headers['sec-fetch-site'] === 'cross-site') return send(403, { error: 'forbidden cross-site request' });
       let s;
       try { s = pick(url.searchParams); } catch (err) { return send(400, { error: err.message }); }
       const header = req.headers['x-agenthaven-agent'];

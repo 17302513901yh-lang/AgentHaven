@@ -52,7 +52,11 @@ HTTP schemas; existing Store validation remains authoritative.
 | `DELETE` | `/api/connections/:id` | Uninstall client configuration; Human HTTP | Client id in path; no MCP equivalent |
 | `PATCH` | `/api/connections` | Enable/disable automatic connection; Human HTTP | `auto` (`false` disables); no MCP equivalent |
 | `GET` | `/api/tasks` | List tasks; Agent | Query `status`, `assignee` return the whole list as an array. With `limit` (default 50, max 200), `cursor`, `ready` (`true`/`false`) or `fields` (comma-separated, or `all`) the answer is one page: `{ tasks, total, limit, nextCursor, readyFor }`, short rows, and `notReady` reasons on open tasks that cannot start; [`list_tasks`](../src/mcp.js) |
-| `POST` | `/api/tasks` | Create task; Agent | `title`, optional `description`, `files`, `dependsOn`, `priority`, `skills`, `criteria`, `review`, `budget`, `parent`, `reviewsRequired`, `reviewer`, `template` (a template name); [`create_task`](../src/mcp.js) |
+| `GET` | `/api/agents/performance` | What each agent has shown per kind of work; Agent | Query `agent`, `area`, `limit` (1 to 100); [`agent_performance`](../src/tools-extra.js) |
+| `GET` | `/api/tasks/:id/match` | Rank the agents for a task, assigning nothing; Agent | Task id, query `limit`; [`match_agents`](../src/tools-extra.js) |
+| `GET` | `/api/decisions` | What waits for a person or the lead, one entry per task; Agent | Query `limit` (1 to 100, default 20); [`decision_queue`](../src/tools-extra.js) |
+| `GET` | `/api/duplicates` | Find tasks that look like the same work; Agent | Query `id`, or `title` with optional `description` and repeated `file`, or neither for all pairs; `limit` (1 to 100), `min` (0.3 to 1, default 0.6); [`find_duplicates`](../src/tools-extra.js) |
+| `POST` | `/api/tasks` | Create task; Agent | `title`, optional `description`, `files`, `dependsOn`, `priority`, `skills`, `criteria`, `review`, `budget`, `parent`, `reviewsRequired`, `reviewer`, `template` (a template name), `unique` (`true` refuses with 409 when an open task looks like the same work); the answer has `similar` when tasks look alike; [`create_task`](../src/mcp.js) |
 | `GET` | `/api/tasks/next` | Preview next available task without claiming; Agent | None; [`next_task`](../src/mcp.js) with `claim: false` |
 | `POST` | `/api/tasks/next` | Select and normally claim next task; Agent | `claim` defaults true, optional `skills`; [`next_task`](../src/mcp.js) (MCP claim default differs) |
 | `GET` | `/api/tasks/:id` | Read task plus lessons; Agent | Task id; [`get_task`](../src/mcp.js) |
@@ -64,7 +68,7 @@ HTTP schemas; existing Store validation remains authoritative.
 | `POST` | `/api/notes/:id/remove` | Remove quarantined note; Human HTTP and Store human | Empty object; no MCP equivalent |
 | `GET` | `/api/inbox` | Read messages, questions and reviews; Agent | Query `markRead=false` avoids advancing inbox cursor; [`inbox`](../src/mcp.js) |
 | `POST` | `/api/messages` | Send message; Agent | `to`, `body`, optional `task`; [`send_message`](../src/mcp.js) |
-| `GET` | `/api/tasks/:id/context` | Read task context plus lessons; Agent | Task id; [`get_context`](../src/mcp.js) |
+| `GET` | `/api/tasks/:id/context` | Read task context plus lessons or [compact handoff](resume.md) with `?resume=true`; Agent | Task id; [`get_context`](../src/mcp.js) |
 | `POST` | `/api/tasks/:id/questions` | Ask question, blocking holder's task; Agent | `question`, optional `to` (default `anyone`); [`ask_question`](../src/mcp.js) |
 | `POST` | `/api/tasks/:id/answers` | Answer open question; Agent subject to question rules | `answer`, optional `question` id; [`answer_question`](../src/mcp.js) |
 | `POST` | `/api/tasks/:id/split` | Split into subtasks; Agent under task rules | `parts` array, optional `sequential`; [`split_task`](../src/mcp.js) |

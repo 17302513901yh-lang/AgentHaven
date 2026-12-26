@@ -5,8 +5,9 @@
 // Windsurf, Zed, local model runners, ...
 const readline = require('node:readline');
 const crypto = require('node:crypto');
-const { Store, STATUSES, AGENT_KINDS } = require('./store');
+const { Store, ValidationError, STATUSES, AGENT_KINDS } = require('./store');
 const dreams = require('./dream');
+const duplicates = require('./duplicates');
 const checks = require('./checks');
 const gitx = require('./git');
 const prompts = require('./prompts');
@@ -39,9 +40,12 @@ const TOOLS = [
   { name: 'inbox', description: 'Everything that needs you: messages and @mentions, questions you can answer, answers to your questions, reviews assigned to you, escalations (lead and humans) and comments on your tasks. Check it at the start, between steps and before you stop.',
     inputSchema: { type: 'object', properties: { markRead: { type: 'boolean', description: 'Mark messages as read (default true)' } } },
     run: (s, a, actor) => s.inbox({ actor, markRead: a.markRead !== false }) },
-  { name: 'get_context', description: 'Everything you need to pick up a task cold: the task, the goal, parent and subtasks, what its dependencies delivered (handoffs, verification), open questions, recent comments, related notes, lessons, nearby file claims and who online can help.',
-    inputSchema: { type: 'object', properties: id, required: ['id'] },
-    run: (s, a, actor) => { const c = s.getContext(a.id, { actor }); return { ...c, lessons: dreams.lessonsFor(s, c.task, { agent: actor }) }; } },
+  { name: 'get_context', description: 'Set resume=true for a compact agenthaven.resume/v1 handoff snapshot. Default: the task, the goal, parent and subtasks, what its dependencies delivered (handoffs, verification), open questions, recent comments, related notes, lessons, nearby file claims and who online can help.',
+    inputSchema: { type: 'object', additionalProperties: false, properties: { ...id, resume: { type: 'boolean' } }, required: ['id'] },
+    run: (s, a, actor) => {
+      if (a.resume !== undefined && typeof a.resume !== 'boolean') throw new ValidationError('resume must be boolean');
+      if (a.resume) return s.resumePacket(a.id);
+      const c = s.getContext(a.id, { actor }); return { ...c, lessons: dreams.lessonsFor(s, c.task, { agent: actor }) }; } },
   { name: 'ask_question', description: 'Ask instead of guessing when something is unclear. If you hold the task, it waits (blocked, claim paused) until someone answers. to: an agent, "skill:<name>", "humans" or "anyone".',
     inputSchema: { type: 'object', properties: { ...id, question: { type: 'string' }, to: str('Who should answer (default "anyone")') }, required: ['id', 'question'] },
     run: (s, a, actor) => s.askQuestion(a.id, { actor, to: a.to || 'anyone', question: a.question }) },
@@ -63,7 +67,7 @@ const TOOLS = [
   { name: 'resolve_escalation', description: 'Lead or human: close an escalation after deciding what happens with the task (split it, clarify it, reassign it).',
     inputSchema: { type: 'object', properties: { ...id, note: str('What you decided') }, required: ['id'] },
     run: (s, a, actor) => s.resolveEscalation(a.id, { actor, note: a.note }) },
-  { name: 'next_task', description: 'Get the most important task you can start right now (priority, dependencies done, files free, your skills). Set claim=true to claim it in the same step. Start every session with this or list_tasks.',
+  { name: 'next_task', description: 'Get the most important task you can start right now (priority then longest open chain then age, dependencies done, files free, your skills). Set claim=true to claim it in the same step. Start every session with this or list_tasks.',
     inputSchema: { type: 'object', properties: { claim: { type: 'boolean', description: 'Claim the task immediately (recommended)' } } },
     run: (s, a, actor) => withLessons(s, s.nextTask({ actor, claim: Boolean(a.claim) }), actor) },
   { name: 'list_tasks', description: 'List tasks, one small page at a time: {tasks, total, nextCursor}. ready=true is the queue you can start from now (most important first); every open task that cannot start says why in notReady (which dependency, who holds which file, the missing skill, or split into subtasks). Rows are short; ask for more with fields (e.g. description) or get_task.',
@@ -76,13 +80,14 @@ const TOOLS = [
   { name: 'get_task', description: 'Get one task in full: description, criteria, comments, handoff history, metrics, its version, and the lessons learned that apply to it. Read the lessons before you start.',
     inputSchema: { type: 'object', properties: id, required: ['id'] },
     run: (s, a, actor) => { const t = s.getTask(a.id); return { ...t, lessons: dreams.lessonsFor(s, t, { agent: actor }) }; } },
-  { name: 'create_task', description: 'Add a task to the shared board. Split big work into tasks with dependsOn, list the files, and add acceptance criteria.',
+  { name: 'create_task', description: 'Add a task to the shared board. Split big work into tasks with dependsOn, list the files, and add acceptance criteria. The answer lists tasks that look like the same work (similar).',
     inputSchema: { type: 'object', properties: { title: str('Short, specific title'), ...taskFields,
+      unique: { type: 'boolean', description: 'Refuse, adding nothing, when an open task looks like the same work' },
       template: str('Name of a task template (see list_templates): it fills priority, description and review where you leave them out, and adds its criteria, skills and files to yours') }, required: ['title'] },
     run: (s, a, actor) => board.createTask(s, { ...a, actor }) },
   { name: 'claim_task', description: 'Claim a task. Fails when someone else holds it, its dependencies are not done, or another agent is working on its files. The claim expires after 30 minutes without activity from you.',
     inputSchema: { type: 'object', properties: id, required: ['id'] },
-    run: (s, a, actor) => { const t = s.claimTask(a.id, { actor }); return { ...t, lessons: dreams.lessonsFor(s, t, { agent: actor }) }; } },
+    run: (s, a, actor) => { const t = duplicates.busy(s, s.claimTask(a.id, { actor }), actor); return { ...t, lessons: dreams.lessonsFor(s, t, { agent: actor }) }; } },
   { name: 'report_progress', description: 'Report progress on your task: percent, a short message, usage (tokens, cost in USD, added to the total) and metrics (e.g. loss, accuracy, tests passed). Renews your claim. Exceeding the task budget blocks it.',
     inputSchema: { type: 'object', properties: { ...id, progress: { type: 'number', minimum: 0, maximum: 100 }, message: str('What you are doing now'),
       usage: { type: 'object', properties: { tokens: { type: 'number' }, costUsd: { type: 'number' } } },
@@ -242,7 +247,7 @@ const vendorOf = (name = '') => VENDORS.find(([re]) => re.test(name))?.[1];
 
 // Attaches the lessons learned that apply to a picked task.
 function withLessons(store, res, actor) {
-  if (res.task) res.task = { ...res.task, lessons: dreams.lessonsFor(store, res.task, { agent: actor }) };
+  if (res.task) res.task = { ...duplicates.busy(store, res.task, actor), lessons: dreams.lessonsFor(store, res.task, { agent: actor }) };
   return res;
 }
 

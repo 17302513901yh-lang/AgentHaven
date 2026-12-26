@@ -14,6 +14,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 
 const STATUSES = ['todo', 'doing', 'blocked', 'review', 'done'];
+const { schedule } = require('./schedule');
 const ACTIVE = ['doing', 'blocked', 'review'];
 const AGENT_KINDS = ['llm', 'human', 'neural-network', 'script', 'other'];
 const WORKSPACE_RE = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -206,6 +207,21 @@ function upgradeTask(t) {
   return t;
 }
 
+// On Windows a file or folder that another process is deleting, replacing or
+// reading answers EPERM, EACCES or EBUSY for a moment. With several agents on one
+// workspace that is waiting in line, not a missing permission.
+const sharing = (err) => process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(err.code);
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function patient(fn, ms = 2000) {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    try { return fn(); } catch (err) {
+      if (!sharing(err) || Date.now() > deadline) throw err; // a real permission problem keeps its own error
+      pause(15);
+    }
+  }
+}
+
 class Store {
   constructor({ dataDir = defaultDataDir(), workspace = 'default', leaseMs = LEASE_MS, now = () => Date.now() } = {}) {
     if (!WORKSPACE_RE.test(workspace)) throw new ValidationError('invalid workspace name');
@@ -222,7 +238,7 @@ class Store {
   read() {
     let data;
     let raw = null;
-    try { raw = fs.readFileSync(this.file, 'utf8'); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    try { raw = patient(() => fs.readFileSync(this.file, 'utf8')); } catch (err) { if (err.code !== 'ENOENT') throw err; }
     if (raw === null) data = {};
     else {
       try { data = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch (err) { throw this.damaged(err.message); }
@@ -270,7 +286,7 @@ class Store {
     const tmp = `${this.file}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
     this.rotateBackup();
-    fs.renameSync(tmp, this.file);
+    try { patient(() => fs.renameSync(tmp, this.file)); } catch (err) { fs.rmSync(tmp, { force: true }); throw err; }
   }
 
   // Keeps the previous version as `<workspace>.json.bak`. A write only happens
@@ -296,12 +312,12 @@ class Store {
     const deadline = Date.now() + 5000;
     for (;;) {
       try { fs.mkdirSync(lock); break; } catch (err) {
-        if (err.code !== 'EEXIST') throw err;
+        if (err.code !== 'EEXIST' && !sharing(err)) throw err;
         try { // stale lock (crashed process)
           if (Date.now() - fs.statSync(lock).mtimeMs > 10000) { fs.rmdirSync(lock); continue; }
         } catch { /* lock vanished, retry */ }
-        if (Date.now() > deadline) throw new Error('workspace is busy, try again');
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15);
+        if (Date.now() > deadline) throw err.code === 'EEXIST' ? new Error('workspace is busy, try again') : err;
+        pause(15);
       }
     }
     const mine = Store.stamp(lock);
@@ -319,14 +335,15 @@ class Store {
       return result;
     } finally {
       // Remove the lock only while it is still the one this process made.
-      if (Store.stamp(lock) === mine) fs.rmdirSync(lock);
+      // The change is saved by now: a lock that cannot be removed goes stale by itself and must not make it look failed.
+      if (Store.stamp(lock) === mine) try { patient(() => fs.rmdirSync(lock)); } catch { /* broken as stale after 10 seconds */ }
     }
   }
 
   // Identity of a file or folder as it is on disk now: changes when it is replaced or written.
   static stamp(file) {
     try {
-      const s = fs.statSync(file, { bigint: true });
+      const s = patient(() => fs.statSync(file, { bigint: true }));
       return `${s.ino}:${s.mtimeNs}:${s.birthtimeNs}:${s.size}`;
     } catch (err) {
       if (err.code === 'ENOENT') return null;
@@ -566,8 +583,8 @@ class Store {
   }
 
   // Throws when another agent is actively working on any of these files.
-  static assertFilesFree(data, taskId, actor, files) {
-    for (const other of data.tasks) {
+  static assertFilesFree(data, taskId, actor, files, holders = data.tasks) {
+    for (const other of holders) {
       if (other.id === taskId || !ACTIVE.includes(other.status) || !other.assignee || other.assignee === actor) continue;
       const hit = files.find((f) => other.files.some((g) => overlaps(f, g)));
       if (hit) throw new ConflictError(`${hit} is being worked on by ${other.assignee} in "${other.title}" (${other.id})`, other);
@@ -821,6 +838,49 @@ class Store {
       subtasks: data.tasks.filter((t) => t.parent === task.id).map((t) => ({ id: t.id, title: t.title, status: t.status, assignee: t.assignee })) };
   }
 
+  // Portable, read-only snapshot. Never infer changed paths from reserved scope
+  // or treat a worker's verification text as a successful receipt.
+  resumePacket(id) {
+    const data = this.fresh();
+    const t = Store.findTask(data, id);
+    const omitted = [];
+    const clip = (field, text, n = 500) => {
+      if (!text || text.length <= n) return text || null;
+      omitted.push(field);
+      return text.slice(0, n);
+    };
+    const first = (field, list, n) => {
+      if (list.length > n) omitted.push(field);
+      return list.slice(0, n);
+    };
+    const receipt = t.submittedSha ? t.receipts?.filter(r => r.sha === t.submittedSha).at(-1) : null;
+    const manual = t.handoffs.findLast(h => !h.auto);
+    const last = t.handoffs.at(-1);
+    const open = t.criteria.filter(c => !c.done);
+    const questions = t.questions.filter(q => !q.answer);
+    const possibleDuplicates = require('./duplicates').similar(data, t, { limit: 6, only: o => o.status !== 'done' }).map(o => o.id);
+    const byId = new Map(data.tasks.map(d => [d.id, d]));
+    return {
+      format: 'agenthaven.resume/v1', workspace: this.workspace, id, version: t.version,
+      title: t.title, status: t.status, assignee: t.assignee, leaseUntil: t.leaseUntil || null,
+      goal: data.settings.goal?.text || null, doneWhen: data.settings.goal?.doneWhen || null,
+      objective: clip('objective', t.description, 1000),
+      progress: t.progress ?? null, progressNote: t.progressNote || null,
+      lastTransfer: last ? { at: last.at, from: last.from, to: last.to, automatic: !!last.auto } : null,
+      lastManual: manual ? { at: manual.at, from: manual.from, summary: clip('summary', manual.summary),
+        nextSteps: clip('nextSteps', manual.nextSteps) } : null,
+      scope: first('scope', t.files, 12), skills: t.skills, budget: t.budget || null, usage: t.usage,
+      blockedReason: clip('blockedReason', t.blockedReason), reviewRequired: !!t.review,
+      criteriaDone: t.criteria.length - open.length, openCriteria: first('openCriteria', open, 8).map(c => c.text),
+      openQuestions: first('openQuestions', questions, 5).map(q => clip('question', q.text)),
+      dependencies: t.dependsOn.map(dep => ({ id: dep, status: byId.get(dep)?.status || 'unknown' })),
+      possibleDuplicates: first('possibleDuplicates', possibleDuplicates, 5),
+      reportedVerification: clip('reportedVerification', t.verification),
+      submittedSha: t.submittedSha || null, receiptStatus: receipt?.status || null,
+      omitted: [...new Set(omitted)]
+    };
+  }
+
   // Everything an agent needs to pick a task up cold, in one call: no lost context at handoffs.
   getContext(id, { actor } = {}) {
     const data = this.fresh();
@@ -850,8 +910,9 @@ class Store {
     };
   }
 
-  createTask({ title, description, files, dependsOn, priority, skills, criteria, review, budget, parent, reviewsRequired, reviewer, actor }) {
+  createTask({ title, description, files, dependsOn, priority, skills, criteria, review, budget, parent, reviewsRequired, reviewer, unique, actor }) {
     actor = requireText(actor, 'actor', 100);
+    if (unique !== undefined && typeof unique !== 'boolean') throw new ValidationError('unique must be true or false');
     return this.withLock((data) => {
       const id = newId('task');
       const task = upgradeTask({
@@ -875,6 +936,7 @@ class Store {
         updatedAt: now(),
         version: 1,
       });
+      if (unique) require('./duplicates').assertUnique(data, task);
       Store.seen(data, actor);
       data.tasks.push(task);
       Store.log(data, actor, 'task.created', task.id, task.title);
@@ -978,13 +1040,13 @@ class Store {
   }
 
   // Why a task cannot be picked up by `actor` right now, or null when it can.
-  static blocker(data, task, actor, skills) {
+  static blocker(data, task, actor, skills, index = schedule(data.tasks, ACTIVE)) {
     if (task.status !== 'todo' || task.assignee) return 'not open';
-    if (data.tasks.some((t) => t.parent === task.id && t.status !== 'done')) return 'split into subtasks: work on those';
-    const open = Store.depsOpen(data, task);
+    if (index.children.has(task.id)) return 'split into subtasks: work on those';
+    const open = index.dependencies(task);
     if (open.length) return `waits on ${open.length} task(s)`;
     if (task.skills.some((s) => !skills.includes(s))) return `needs skills ${task.skills.join(', ')}`;
-    try { Store.assertFilesFree(data, task.id, actor, task.files); } catch (err) { return err.message; }
+    try { Store.assertFilesFree(data, task.id, actor, task.files, index.holders); } catch (err) { return err.message; }
     return null;
   }
 
@@ -999,13 +1061,13 @@ class Store {
     const pick = (data) => {
       const own = skills !== undefined ? normWords(skills, LIMITS.skills) : data.agents[actor]?.skills || [];
       const mine = data.tasks.find((t) => t.assignee === actor && t.status === 'doing');
-      const open = data.tasks.filter((t) => t.status === 'todo' && !t.assignee)
-        .sort((a, b) => a.priority - b.priority || Date.parse(a.createdAt) - Date.parse(b.createdAt));
+      const index = schedule(data.tasks, ACTIVE);
+      const open = data.tasks.filter((t) => t.status === 'todo' && !t.assignee).sort(index.order);
       const reasons = [];
       for (const t of open) {
-        const why = Store.blocker(data, t, actor, own);
-        if (!why) return { task: t, alreadyDoing: mine ? mine.id : null, skipped: reasons.slice(0, 20), unread: Store.unread(data, actor) };
-        reasons.push(`${t.id}: ${why}`);
+        const why = Store.blocker(data, t, actor, own, index);
+        if (!why) return { task: t, chainLength: index.rank(t) || null, alreadyDoing: mine ? mine.id : null, skipped: reasons.slice(0, 20), unread: Store.unread(data, actor) };
+        if (reasons.length < 20) reasons.push(`${t.id}: ${why}`);
       }
       const reviewable = data.tasks.filter((t) => t.status === 'review' && t.assignee !== actor).map((t) => ({ id: t.id, title: t.title, by: t.assignee }));
       return { task: null, alreadyDoing: mine ? mine.id : null, skipped: reasons.slice(0, 20), reviewable, unread: Store.unread(data, actor), goalComplete: data.tasks.length > 0 && data.tasks.every((t) => t.status === 'done'),
@@ -1027,19 +1089,36 @@ class Store {
       const task = Store.findTask(data, id);
       if (task.assignee && task.assignee !== actor && !Store.isAuthority(data, actor)) throw new ConflictError(`only ${task.assignee} can hand off this task`, task);
       if (target?.startsWith('skill:')) {
-        // Hand to whoever has the skill: the least busy agent online, else back on the board with that skill.
-        const skill = target.slice(6).toLowerCase();
+        const skill = requireText(target.slice(6), 'skill', 94).toLowerCase();
+        if (!task.skills.includes(skill)) {
+          if (task.skills.length >= LIMITS.skills) throw new ValidationError('too many required skills');
+          task.skills.push(skill);
+        }
         const t0 = this.now();
-        const load = (n) => data.tasks.filter((t) => t.assignee === n && ACTIVE.includes(t.status)).length;
-        const pick = Object.values(data.agents).filter((a) => a.name !== actor && (a.skills || []).includes(skill) && t0 - Date.parse(a.lastSeen || 0) < ONLINE_MS)
-          .sort((a, b) => load(a.name) - load(b.name))[0];
-        if (!task.skills.includes(skill)) task.skills.push(skill);
-        target = pick ? pick.name : null;
+        const load = new Map();
+        for (const t of data.tasks) {
+          if (t.assignee && ACTIVE.includes(t.status)) load.set(t.assignee, (load.get(t.assignee) || 0) + 1);
+        }
+        const candidates = Object.values(data.agents).filter(a => a.name !== actor
+          && task.skills.every(s => a.skills?.includes(s)) && t0 - Date.parse(a.lastSeen || 0) < ONLINE_MS)
+          .sort((a, b) => (load.get(a.name) || 0) - (load.get(b.name) || 0));
+        target = null;
+        for (const candidate of candidates) {
+          try { Store.assertFilesFree(data, id, candidate.name, task.files); }
+          catch (err) { if (err instanceof ConflictError) continue; throw err; }
+          target = candidate.name;
+          break;
+        }
       }
       // A task blocked for its budget can go back to the board, still blocked, but not on to another agent.
       const overBudget = task.status === 'blocked' && Store.overBudget(task) && !Store.isAuthority(data, actor);
       if (overBudget && target) throw new ConflictError(`Budget exceeded: ${Store.overBudget(task)}. Only a human or the lead raises the budget or stops the task; hand it back to the board without "to" to let go of it.`, task);
-      if (target) Store.assertFilesFree(data, id, target, task.files);
+      if (task.status === 'done') throw new ConflictError('task is already done', task);
+      if (target) {
+        if (Store.depsOpen(data, task).length) throw new ConflictError('waiting on dependencies', task);
+        if (data.tasks.some(t => t.parent === id && t.status !== 'done')) throw new ConflictError('task is split into subtasks', task);
+        Store.assertFilesFree(data, id, target, task.files);
+      }
       // Ping-pong: handing a task straight back to the agent who just handed it to you.
       const last = task.handoffs[task.handoffs.length - 1];
       if (target && last && last.to === actor && last.from === target) {
@@ -1357,7 +1436,7 @@ class Store {
     const t0 = this.now();
     const online = Object.values(data.agents).filter((a) => t0 - Date.parse(a.lastSeen || 0) < ONLINE_MS).length;
     const complete = data.tasks.length > 0 && counts.done === data.tasks.length;
-    return { counts, total: data.tasks.length, usage: { tokens, costUsd: Math.round(costUsd * 100) / 100 }, agents: Object.keys(data.agents).length, online, seq: data.seq,
+    return { dependencyChain: schedule(data.tasks, ACTIVE).summary, counts, total: data.tasks.length, usage: { tokens, costUsd: Math.round(costUsd * 100) / 100 }, agents: Object.keys(data.agents).length, online, seq: data.seq,
       goal: data.settings.goal || null, complete, escalated: data.tasks.filter((t) => t.escalated && t.status !== 'done').length,
       openQuestions: data.tasks.reduce((n, t) => n + t.questions.filter((q) => !q.answer).length, 0),
       lead: data.settings.lead || null, agentsOnly: Store.agentsOnly(data),
@@ -1403,7 +1482,7 @@ class Store {
 require('./guard').install(Store);
 
 module.exports = { ESCALATE_AT, Store, ConflictError, ValidationError, NotFoundError, STATUSES, ACTIVE, AGENT_KINDS, defaultDataDir, overlaps, normFile };
-Object.assign(module.exports, { relFile, relInside, foldCase, isReservedKey, assertPlainPath, LEASE_MS, HUMAN_SETTINGS });
+Object.assign(module.exports, { relFile, relInside, foldCase, isReservedKey, assertPlainPath, LEASE_MS, HUMAN_SETTINGS, sharing, patient });
 
 // Reservations, stale-work recovery, the archive, links and the Definition of Done (after the exports: they require this file).
 require('./extensions').install(Store);

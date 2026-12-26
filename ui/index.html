@@ -30,6 +30,10 @@
   <button type="button" id="connect-banner-show" class="ghost">Details</button>
   <button type="button" id="connect-banner-ok">OK</button>
 </div>
+<div id="similar-banner" class="connect-banner similar" role="status" aria-live="polite" hidden>
+  <div class="update-body"><strong>This may be the same work as:</strong><span id="similar-list"></span></div>
+  <button type="button" id="similar-ok" class="ghost">Keep both</button>
+</div>
 <div id="update-banner" class="update-banner" role="status" aria-live="polite" hidden>
   <span id="update-icon" class="update-icon" aria-hidden="true">⬆</span>
   <div class="update-body">
@@ -65,6 +69,7 @@
       <label class="sr" for="filter-agent">Agent</label>
       <select id="filter-agent" title="Show tasks of one agent"><option value="">All agents</option></select>
     </div>
+    <nav id="chain" aria-label="Longest unfinished dependency chain" hidden></nav>
     <div id="board" class="board" aria-live="polite"></div>
     <div id="onboarding" class="onboarding" hidden>
       <h3>Connect your first agent</h3>
@@ -79,6 +84,11 @@
   </section>
 
   <aside>
+    <section aria-labelledby="decisions-h" class="inbox decisions" id="decisions-section">
+      <div class="row"><h2 id="decisions-h" class="grow">Waiting for you</h2><span id="decisions-count" class="chip" hidden></span></div>
+      <ul id="decisions" class="list"></ul>
+      <p id="decisions-more" class="m" hidden></p>
+    </section>
     <section aria-labelledby="inbox-h" class="inbox">
       <div class="row"><h2 id="inbox-h" class="grow">Your inbox</h2><span id="inbox-count" class="chip" hidden></span></div>
       <ul id="inbox" class="list"></ul>

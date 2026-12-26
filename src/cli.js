@@ -1,6 +1,6 @@
 'use strict';
 // The commands a shell-only agent (or a person) uses instead of MCP:
-//   agenthaven task list|ready|show|search|create|claim|next|progress|check|uncheck|comment|done|release
+//   agenthaven task list|ready|show|resume|search|duplicates|create|claim|next|progress|check|uncheck|comment|done|release
 //   agenthaven brief | doctor | export | import | templates
 // They call the same Store methods as the MCP tools, so ownership, leases,
 // dependencies, file claims, review rules and Guard apply unchanged. `--json`
@@ -13,7 +13,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Store, defaultDataDir, ValidationError, NotFoundError } = require('./store');
 const board = require('./board');
+const duplicates = require('./duplicates');
 
+const twinText = (t) => `${t.id}  ${t.title} (${t.status}${t.assignee ? `, ${t.assignee}` : ''}, ${Math.round(t.score * 100)}% alike)`;
 const EXIT = { OK: 0, ERROR: 1, USAGE: 2, NOT_FOUND: 3, REFUSED: 4 };
 const CODES = { INVALID: EXIT.USAGE, NOT_FOUND: EXIT.NOT_FOUND, CONFLICT: EXIT.REFUSED };
 const COMMANDS = ['task', 'brief', 'doctor', 'export', 'import', 'templates'];
@@ -21,16 +23,19 @@ const AGENT_RE = /^[\w.@#-]{1,100}$/;
 
 const VALUE_FLAGS = new Set(['workspace', 'agent', 'status', 'assignee', 'limit', 'cursor', 'fields', 'description', 'priority', 'files', 'skills', 'criteria',
   'depends-on', 'parent', 'template', 'reviewer', 'percent', 'message', 'tokens', 'cost', 'summary', 'verification', 'format', 'out']);
-const SWITCH_FLAGS = new Set(['json', 'help', 'ready', 'not-ready', 'review', 'claim', 'fix', 'merge', 'replace', 'dry-run', 'peek', 'remove']);
+const SWITCH_FLAGS = new Set(['json', 'help', 'ready', 'not-ready', 'review', 'unique', 'claim', 'fix', 'merge', 'replace', 'dry-run', 'peek', 'remove']);
 
 const HELP = `Work on the board from a shell (no MCP needed). The same rules, leases and Guard apply.
 
   agenthaven task list    [--status s] [--assignee name] [--ready | --not-ready] [--limit n] [--cursor c] [--fields a,b]
   agenthaven task ready                                      the tasks you can start now, most important first
+  agenthaven task resume <task>                              read a compact handoff snapshot (no claim)
   agenthaven task show <task>                                one task in full, with the lessons that apply
   agenthaven task search <words> [--status s] [--limit n]    search titles, descriptions, comments, handoffs and notes
   agenthaven task create <title> [--template name] [--description text] [--priority 0-3] [--files a,b] [--skills a,b]
-                          [--criteria "x; y"] [--depends-on id,id] [--parent id] [--review] [--reviewer name]
+                          [--criteria "x; y"] [--depends-on id,id] [--parent id] [--review] [--reviewer name] [--unique]
+                                                             names tasks that look like the same work; --unique refuses then
+  agenthaven task duplicates [<task>] [--limit n]            open tasks that look like the same work (all pairs, or one task)
   agenthaven task claim <task>                               claim it (30 minutes, renewed by every progress report)
   agenthaven task next [--claim]                             the most important task you can start; --claim takes it
   agenthaven task progress <task> [--percent n] [--message text] [--tokens n] [--cost usd]
@@ -175,6 +180,11 @@ function task(ctx) {
       print(board.pageTasks(ctx.known(), { status: one('status'), assignee: one('assignee'), ready, limit: one('limit'), cursor: one('cursor'), fields: many('fields', ','), actor: ctx.reader }), pageText);
       return EXIT.OK;
     }
+    case 'resume': {
+      const s = ctx.known();
+      print(s.resumePacket(resolveId(s, rest[0])), value => JSON.stringify(value, null, 2));
+      return EXIT.OK;
+    }
     case 'show': {
       const s = ctx.known();
       print(withLessons(s, s.getTask(resolveId(s, rest[0])), ctx.reader), taskText);
@@ -193,25 +203,31 @@ function task(ctx) {
       if (priority !== undefined && !/^[pP]?[0-3]$/.test(priority)) throw new UsageError('--priority must be 0 (urgent) to 3 (low)');
       const args = { title, actor: ctx.writer(), template: one('template'), description: one('description'), files: many('files', ','), skills: many('skills', ','),
         criteria: many('criteria', ';'), dependsOn: many('depends-on', ','), parent: one('parent'), reviewer: one('reviewer'),
-        priority: priority === undefined ? undefined : Number(priority.replace(/^p/i, '')), review: flags.review ? true : undefined };
+        priority: priority === undefined ? undefined : Number(priority.replace(/^p/i, '')), review: flags.review ? true : undefined, unique: flags.unique ? true : undefined };
       if (args.dependsOn) args.dependsOn = args.dependsOn.map((d) => resolveId(ctx.store, d));
       if (args.parent) args.parent = resolveId(ctx.store, args.parent);
       for (const k of Object.keys(args)) if (args[k] === undefined) delete args[k];
-      print(board.createTask(ctx.store, args), (t) => `created ${t.id}  P${t.priority}  ${t.title}`);
+      print(board.createTask(ctx.store, args), (t) => [`created ${t.id}  P${t.priority}  ${t.title}`, ...(t.similar || []).map((x) => `  looks like ${twinText(x)}`)].join('\n'));
+      return EXIT.OK;
+    }
+    case 'duplicates': {
+      const s = ctx.known();
+      const r = duplicates.find(s, { id: rest.length ? resolveId(s, rest[0]) : undefined, limit: ctx.number('limit') });
+      print(r, (x) => [...(x.similar || []).map(twinText), ...(x.pairs || []).map((p) => `${twinText({ ...p.b, score: p.score })}\n  = ${p.a.id}  ${p.a.title} (${p.a.status}${p.a.assignee ? `, ${p.a.assignee}` : ''})`), x.hint].join('\n'));
       return EXIT.OK;
     }
     case 'claim': {
       const actor = ctx.writer();
       const s = ctx.known();
-      print(withLessons(s, s.claimTask(resolveId(s, rest[0]), { actor }), actor), (t) => `claimed ${t.id} "${t.title}" until ${t.leaseUntil}${t.lessons.length ? `\nLessons:\n${t.lessons.map((l) => `  - ${l.title}`).join('\n')}` : ''}`);
+      print(withLessons(s, duplicates.busy(s, s.claimTask(resolveId(s, rest[0]), { actor }), actor), actor), (t) => `claimed ${t.id} "${t.title}" until ${t.leaseUntil}${(t.similarActive || []).map((x) => `\nMaybe the same work: ${twinText(x)}`).join('')}${t.lessons.length ? `\nLessons:\n${t.lessons.map((l) => `  - ${l.title}`).join('\n')}` : ''}`);
       return EXIT.OK;
     }
     case 'next': {
       const actor = flags.claim ? ctx.writer() : ctx.reader;
       const s = ctx.known();
       const r = s.nextTask({ actor, claim: Boolean(flags.claim) });
-      if (r.task) r.task = withLessons(s, r.task, actor);
-      print(r, (x) => (x.task ? `${flags.claim ? 'claimed' : 'next'} ${x.task.id}  P${x.task.priority}  ${x.task.title}` : `${x.hint}${x.skipped.length ? `\n${x.skipped.join('\n')}` : ''}`));
+      if (r.task) r.task = withLessons(s, duplicates.busy(s, r.task, actor), actor);
+      print(r, (x) => (x.task ? `${flags.claim ? 'claimed' : 'next'} ${x.task.id}  P${x.task.priority}  ${x.task.title}${(x.task.similarActive || []).map((o) => `\nMaybe the same work: ${twinText(o)}`).join('')}` : `${x.hint}${x.skipped.length ? `\n${x.skipped.join('\n')}` : ''}`));
       return EXIT.OK;
     }
     case 'progress': {
@@ -277,8 +293,8 @@ function task(ctx) {
       return EXIT.OK;
     }
     default:
-      throw new UsageError(verb ? `unknown task command "${verb}"; use list, ready, show, search, create, claim, next, progress, check, uncheck, comment, done or release`
-        : 'usage: agenthaven task <list|ready|show|search|create|claim|next|progress|check|uncheck|comment|done|release> (see agenthaven task --help)');
+      throw new UsageError(verb ? `unknown task command "${verb}"; use list, ready, show, resume, search, duplicates, create, claim, next, progress, check, uncheck, comment, done or release`
+        : 'usage: agenthaven task <list|ready|show|resume|search|duplicates|create|claim|next|progress|check|uncheck|comment|done|release> (see agenthaven task --help)');
   }
 }
 

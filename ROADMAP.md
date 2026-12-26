@@ -9,7 +9,7 @@ contributors; comment on the issue before you start.
 
 - [x] **Claude Code plugin with hooks**: a briefing at session start, edits to files another agent has claimed are refused, and a nudge to report or hand off before going quiet on a task.
 - [x] **Slash commands** from MCP prompts: `next`, `handoff`, `review`, `status`, `plan`, `land`, `dream`.
-- [x] **Tool profiles**: a small set of core tools to start with (20 of 57 today, about half the tool-description text), more with `enable_tools` or by role.
+- [x] **Tool profiles**: a small set of core tools to start with (20 of 61 today, about half the tool-description text), more with `enable_tools` or by role.
 - [x] **Tool annotations**: read-only and destructive tools are marked, so clients ask less.
 - [x] **Compact, structured results**: about 30% fewer tokens, plus `structuredContent`.
 - [x] **One board name per session**: `claude-code` and `claude-code#2` no longer share claims.
@@ -26,7 +26,7 @@ contributors; comment on the issue before you start.
 
 ## Phase 2: people in the loop (0.6)
 
-- [ ] **Approvals queue** in the dashboard: reviews, questions to humans, escalations, budgets and quarantined notes in one list, operated from the keyboard.
+- [x] **Approvals queue** in the dashboard: reviews, questions to humans, escalations, budgets and quarantined notes in one list, operated from the keyboard (*Waiting for you*).
 - [ ] **Review with the diff**: the task's real git diff, the check receipt and the scope result side by side, with approve or send back.
 - [ ] **Notifications** ([#20](https://github.com/laaielichter/AgentHaven/issues/20)): desktop notifications and a tray badge when an agent asks a human, a review is ready or a task escalates.
 - [ ] **Questions in the client** (MCP elicitation): a question for humans, or a budget raise, appears as a form in Claude, Cursor or VS Code.
