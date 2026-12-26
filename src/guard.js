@@ -139,6 +139,8 @@ const SECRET_RULES = [
   ['GitLab Kubernetes agent token', /(?<![A-Za-z0-9_.-])glagent-[A-Za-z0-9_-]{50}(?![A-Za-z0-9_.-])/g],
   // GitLab feed tokens grant access to user activity feeds; the provider uses a fixed prefix.
   ['GitLab feed token', /(?<![A-Za-z0-9_-])glft-[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])/g],
+  // GitLab incoming mail tokens can create issues and merge requests as the token owner.
+  ['GitLab incoming mail token', /(?<![A-Za-z0-9_-])glimt-[A-Za-z0-9_-]{25}(?![A-Za-z0-9_-])/g],
   ['GitLab runner authentication token', /(?<![A-Za-z0-9_-])(?:glrt|glrtr)-[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_-])/g],
   // GitLab pipeline trigger tokens use the distinct glptt- prefix. Require
   // a mixed-case opaque payload to avoid masking identifiers from docs.
