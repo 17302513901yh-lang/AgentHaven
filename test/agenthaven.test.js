@@ -360,6 +360,29 @@ test('HTTP API: an agent header cannot authorize quarantined-note release or rem
     const release = await fetch(`${url}api/notes/${note.id}/release`, { method: 'POST' });
     assert.equal(release.status, 201, 'dashboard human retains release permission');
     assert.equal(store.guardLog().quarantined.length, 0);
+test('HTTP API: cross-site GETs cannot invoke state-changing endpoints', async () => {
+  const { server, url } = await start({ store: tmpStore() });
+  try {
+    for (const endpoint of ['api/inbox', 'api/tasks']) {
+      const crossSite = await fetch(`${url}${endpoint}`, {
+        headers: { 'Sec-Fetch-Site': 'cross-site' },
+      });
+      assert.equal(crossSite.status, 403, endpoint);
+      assert.match((await crossSite.json()).error, /forbidden cross-site request/);
+
+      const origin = await fetch(`${url}${endpoint}`, {
+        headers: { Origin: 'https://outside.example' },
+      });
+      assert.equal(origin.status, 403, endpoint);
+      assert.match((await origin.json()).error, /forbidden origin/);
+
+      const sameOrigin = await fetch(`${url}${endpoint}`, {
+        headers: { 'Sec-Fetch-Site': 'same-origin' },
+      });
+      assert.equal(sameOrigin.status, 200, endpoint);
+    }
+    // Non-browser clients do not send Fetch Metadata; preserve existing usage.
+    assert.equal((await fetch(`${url}api/tasks`)).status, 200);
   } finally {
     server.close();
   }
