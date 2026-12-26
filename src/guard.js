@@ -80,6 +80,8 @@ const SECRET_RULES = [
   ['Pinecone API key', /(?<![A-Za-z0-9_])pcsk_[A-Za-z0-9]{5,6}_[A-Za-z0-9]{63}(?![A-Za-z0-9_-])/g],
   // Supabase keys have a 22-character random part and 8-character checksum.
   // At least one uppercase letter avoids matching ordinary snake_case names.
+  // PlanetScale API tokens, OAuth tokens, and passwords have distinct pscale_ type prefixes.
+  ['PlanetScale credential', /(?<![A-Za-z0-9_.=-])pscale_(?:tkn|oauth|pw)_[A-Za-z0-9_.=-]{32,64}(?![A-Za-z0-9_.=-])/g],
   ['Supabase secret key', /(?<![A-Za-z0-9_])sb_secret_(?=[A-Za-z0-9_-]{0,30}[A-Z])[A-Za-z0-9_-]{22}_[A-Za-z0-9_-]{8}(?![A-Za-z0-9_-])/g],
   // Scoped Supabase management PATs begin with sbp_fc; length floor is a detection heuristic.
   ['Supabase scoped PAT', /(?<![A-Za-z0-9_-])sbp_fc[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-])/g],
