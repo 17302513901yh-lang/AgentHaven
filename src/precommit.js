@@ -42,7 +42,7 @@ function stagedFiles(cwd) {
 // Which staged files someone else holds.
 function check(store, { cwd = process.cwd(), agent, files } = {}) {
   // Named like the board names files: an absolute path inside the repository or a worktree becomes relative.
-  const roots = files ? [...Store.roots(store.read()), cwd] : [];
+  const roots = files ? [...Store.roots(store.view()), cwd] : [];
   const staged = files ? files.map((f) => relFile(f, roots)).filter(Boolean) : stagedFiles(cwd);
   const me = committers(store, { agent, cwd });
   const claims = store.fileClaims().filter((c) => !me.has(c.agent)).map((c) => ({ ...c, file: normFile(c.file) }));

@@ -497,7 +497,7 @@ function install(Store) {
       if (!opts || typeof opts !== 'object') return original.apply(this, args);
       const actor = opts.actor;
       let human = false;
-      try { human = Store.isHuman(this.read(), actor); } catch { /* unreadable: treat as agent */ }
+      try { human = Store.isHuman(this.view(), actor); } catch { /* unreadable: treat as agent */ }
       // A name is stored and shown everywhere; a key or token is never a name.
       if (typeof actor === 'string' && inspect(actor).secrets.length) throw Object.assign(new Error('this agent name looks like a secret (a key or token); use a plain name'), { code: 'INVALID' });
       const findings = [];
@@ -553,7 +553,7 @@ function install(Store) {
   };
 
   Store.prototype.guardLog = function guardLog({ limit = 50 } = {}) {
-    const data = this.read();
+    const data = this.view();
     return { events: (data.guard || []).slice(-limit).reverse(), quarantined: data.notes.filter((n) => n.quarantined).map((n) => ({ id: n.id, title: n.title, body: n.body, author: n.author, reasons: n.quarantined })) };
   };
 

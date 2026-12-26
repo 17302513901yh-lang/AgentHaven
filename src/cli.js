@@ -131,7 +131,7 @@ function run(cmd, argv, { stdout = process.stdout, stderr = process.stderr, env 
 // A full id, or the first 4+ characters after "task_" when only one task starts with them.
 function resolveId(store, ref) {
   if (typeof ref !== 'string' || !ref) throw new UsageError('give a task id');
-  const ids = store.read().tasks.map((t) => t.id);
+  const ids = store.view().tasks.map((t) => t.id);
   if (ids.includes(ref)) return ref;
   const short = ref.startsWith('task_') ? ref.slice(5) : ref;
   if (short.length < 4) throw new NotFoundError(`task ${ref} not found (a short id needs at least 4 characters)`);
@@ -270,7 +270,7 @@ function task(ctx) {
       const summary = one('summary') ?? (rest.length > 1 ? rest.slice(1).join(' ') : undefined);
       const verification = one('verification');
       const current = s.getTask(id);
-      const authority = Store.isAuthority(s.read(), actor);
+      const authority = Store.isAuthority(s.view(), actor);
       if (current.review && !authority) {
         if (!summary || !verification) throw new UsageError('this task needs review by someone else: pass --summary "<what you did>" and --verification "<the commands or tests you ran and their results>" to submit it');
         const t = require('./checks').submit(s, id, { actor, summary, verification, reviewer: one('reviewer') });

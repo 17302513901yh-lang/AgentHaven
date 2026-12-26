@@ -265,7 +265,7 @@ function dream(store, { actor = 'dreamer' } = {}) {
 }
 
 function listDreams(store, { limit = 10, status } = {}) {
-  const dreams = (store.read().dreams || []).slice(-Math.max(1, Math.min(limit, KEEP_DREAMS))).reverse();
+  const dreams = (store.view().dreams || []).slice(-Math.max(1, Math.min(limit, KEEP_DREAMS))).reverse();
   return status ? dreams.map((d) => ({ ...d, proposals: d.proposals.filter((p) => p.status === status) })) : dreams;
 }
 
@@ -334,7 +334,7 @@ function dismissProposal(store, id, { actor, reason }) {
 // The lessons that apply to a task: same files or folders, same skills, words in
 // common, or tips for the agent working on it.
 function lessonsFor(store, task, { agent } = {}) {
-  const lessons = store.read().notes.filter((n) => n.tags.includes('lesson') && !n.quarantined);
+  const lessons = store.view().notes.filter((n) => n.tags.includes('lesson') && !n.quarantined);
   const scored = [];
   for (const n of lessons) {
     const scope = n.scope || { files: [], skills: [] };

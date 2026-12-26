@@ -28,7 +28,7 @@ function settingsOf(store) {
 
 // Human only. A lead agent is an agent: it must not choose what "verified" means.
 function setChecks(store, { actor, checks, protectedPaths }) {
-  const data = store.read();
+  const data = store.view();
   if (!Store.isHuman(data, actor)) throw new ConflictError('only a human sets the check commands');
   const changes = {};
   if (checks !== undefined) {

@@ -215,7 +215,7 @@ function listArchive(store, { query, id, offset = 0, limit = 20 } = {}) {
   const items = hits.slice(start, start + n).map((t) => ({ id: t.id, title: t.title, archivedAt: t.archivedAt, doneBy: t.assignee || t.lastActor || null, files: (t.files || []).slice(0, 10),
     skills: t.skills || [], usage: t.usage, outcome: cut(t.handoffs?.[t.handoffs.length - 1]?.summary || t.verification || '', 200) }));
   return { total: hits.length, offset: start, items, next: start + n < hits.length ? start + n : null, summary: summarize(arch.tasks),
-    archiveDays: daysOf(store.read()) };
+    archiveDays: daysOf(store.view()) };
 }
 
 // For export: every archived task, as stored. For import (inside the workspace lock): puts validated

@@ -73,7 +73,7 @@ function install(StoreClass) {
     const { discoveredFrom, ...rest } = opts || {};
     if (discoveredFrom === undefined || discoveredFrom === null || discoveredFrom === '') return createTask.call(this, rest);
     if (typeof discoveredFrom !== 'string' || !ID_RE.test(discoveredFrom)) throw new ValidationError('discoveredFrom must be a task id, e.g. task_3f9a1c2b4d5e');
-    Store.findTask(this.read(), discoveredFrom); // refuse before anything is created
+    Store.findTask(this.view(), discoveredFrom); // refuse before anything is created
     const task = createTask.call(this, rest);
     return this.withLock((data) => {
       const made = Store.findTask(data, task.id);
@@ -84,12 +84,12 @@ function install(StoreClass) {
   const getTask = StoreClass.prototype.getTask;
   StoreClass.prototype.getTask = function getTaskWithLinks(id) {
     const t = getTask.call(this, id);
-    return { ...t, links: resolve(this.read(), t) };
+    return { ...t, links: resolve(this.view(), t) };
   };
   const getContext = StoreClass.prototype.getContext;
   StoreClass.prototype.getContext = function getContextWithLinks(id, opts) {
     const c = getContext.call(this, id, opts);
-    const links = resolve(this.read(), c.task);
+    const links = resolve(this.view(), c.task);
     return links.length ? { ...c, links } : c;
   };
 }

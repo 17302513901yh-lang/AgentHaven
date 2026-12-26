@@ -370,7 +370,7 @@ function createHandler({
   // Profiles that follow from who you are: the lead, your skills, a repository.
   const roleProfiles = () => {
     try {
-      const data = store.read();
+      const data = store.view();
       const me = data.agents[actor] || {};
       if (data.settings.lead === actor) enabled.add('lead');
       if ((me.skills || []).includes('review')) enabled.add('review');
@@ -404,7 +404,7 @@ function createHandler({
         try {
           actor = store.claimIdentity({ name: actor || client.name, session, cwd });
           claimed = true;
-          const known = store.read().agents[actor];
+          const known = store.view().agents[actor];
           if (!known || !known.vendor) store.registerAgent({ actor, vendor: vendorOf(`${client.name} ${actor}`), model: known?.model, kind: known?.kind || 'llm', description: client.version ? `${client.name} ${client.version}` : undefined });
           lastBeat = Date.now();
         } catch { actor ||= client.name; /* presence is best effort */ }

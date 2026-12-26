@@ -7,6 +7,7 @@ Synthetic data, no model calls. The tables below were measured on 26 December 20
 ```sh
 node bench/coordination.js   # scheduling, latency and context size
 node bench/match.js          # how often match_agents suggests the best agent
+node bench/calls.js          # MCP calls on a large board, with a write before each one
 node --test test/schedule.test.js test/resume.test.js test/duplicates.test.js test/store-contention.test.js
 ```
 
@@ -42,6 +43,18 @@ Both assessments returned verified=false. The supplied observations contradict a
 ## Context bytes
 
 Serialized Store.getContext versus Store.resumePacket on a fixture with one open criterion. With no comments: 829 vs 580 bytes. With 20 repetitive discussion comments: 39448 vs 581 bytes. Full context includes comments both on the task and in recentComments. The packet omits them. Inspect the original if they carry decisions. No claim about tokens, cost or equivalent decision quality follows from these byte counts.
+
+## MCP calls on a large board
+
+One MCP call used to parse the workspace file up to six times. Readers now share one parsed copy until the file changes. `node bench/calls.js`, 40 calls per row, another process writes before every call (the worst case), Linux x64, Node 22.24.0, 2 cores, p50 / p95 in ms. Of the runs we made, this is a typical one.
+
+| Call | 1,000 tasks before | after | 10,000 tasks before | after |
+|---|---:|---:|---:|---:|
+| `next_task` | 21 / 31 | 10 / 16 | 186 / 285 | 99 / 149 |
+| `get_context` | 21 / 25 | 4 / 6 | 156 / 215 | 40 / 59 |
+| `list_tasks ready` | 9 / 13 | 10 / 14 | 92 / 124 | 109 / 135 |
+
+`list_tasks` read the file once already, so it did not get faster. The target of 100 ms at p95 holds at 1,000 tasks and is still missed at 10,000 for `next_task` and `list_tasks`; what remains is parsing the JSON file itself. Archiving finished tasks (`agenthaven policy archiveDays=30`) keeps a board small.
 
 ## Duplicate work
 

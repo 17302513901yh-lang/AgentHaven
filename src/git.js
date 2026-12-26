@@ -50,7 +50,7 @@ function repoOf(store) {
 
 // Human only: which repository the board works on, and its base branch.
 function setRepo(store, { actor, dir, base }) {
-  const data = store.read();
+  const data = store.view();
   if (!Store.isHuman(data, actor)) throw new ConflictError('only a human sets the repository');
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) throw new ValidationError('dir must be an absolute path to a git repository');
   // A missing working folder makes Node report ENOENT for the child process,
@@ -83,7 +83,7 @@ function slug(text) {
 function createWorktree(store, id, { actor }) {
   const repo = repoOf(store);
   const task = store.getTask(id);
-  const data = store.read();
+  const data = store.view();
   if (task.assignee !== actor && !Store.isAuthority(data, actor)) throw new ConflictError(task.assignee ? `${task.assignee} holds this task` : 'claim the task first', task);
   if (task.worktree && fs.existsSync(task.worktree.path)) return task.worktree;
   const dir = path.join(path.dirname(repo.path), `${path.basename(repo.path)}-agenthaven`, id);
