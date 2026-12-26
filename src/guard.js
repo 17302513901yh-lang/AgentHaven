@@ -99,6 +99,8 @@ const SECRET_RULES = [
   ['Tailscale key', /(?<=^|[^A-Za-z0-9_-])tskey-(?:api|auth|client|scim|webhook)-[A-Za-z0-9]{8,}-(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{12,}(?=[^A-Za-z0-9_-]|$)/g],
   // Pulumi Cloud credentials use pul- followed by a lowercase hexadecimal body.
   ['Pulumi Cloud access token', /(?<![A-Za-z0-9_-])pul-[0-9a-f]{40}(?![A-Za-z0-9_-])/g],
+  // Perplexity API keys have a pplx- prefix and 48-character opaque body.
+  ['Perplexity API key', /(?<![A-Za-z0-9_-])pplx-[A-Za-z0-9]{48}(?![A-Za-z0-9_-])/g],
   ['Replicate token', /\br8_[A-Za-z0-9]{30,}\b/g],
   // Fly.io scoped macaroons use the fm2_ prefix and may carry long base64 payloads.
   ['Fly.io macaroon token', /(?<![A-Za-z0-9_-])fm2_[A-Za-z0-9+/=_-]{40,}(?![A-Za-z0-9+/=_-])/g],
