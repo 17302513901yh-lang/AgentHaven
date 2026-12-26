@@ -200,6 +200,15 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
       const dir = path.resolve(b.dir);
       const st = fs.statSync(dir, { throwIfNoEntry: false });
       if (st && !st.isDirectory()) throw Object.assign(new Error(`not a folder: ${dir}`), { code: 'INVALID' });
+      // One folder is one shared board. A second workspace linking the same
+      // folder would rewrite WORKBOARD.md for everyone already using it (#279).
+      for (const name of Store.listWorkspaces(dataDir)) {
+        if (name === a.s.workspace) continue;
+        const otherDir = new Store({ dataDir, workspace: name }).getSettings().workboardDir;
+        if (otherDir && path.resolve(otherDir) === dir) {
+          throw Object.assign(new Error(`folder ${dir} is already shared by workspace "${name}"; unlink it there first`), { code: 'CONFLICT' });
+        }
+      }
       fs.mkdirSync(dir, { recursive: true });
       a.s.setSettings({ workboardDir: dir, workboardResults: [] }, a.actor);
       workboard.syncOnce(a.s, dir);
