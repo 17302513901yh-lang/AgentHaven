@@ -15,6 +15,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { Store, STATUSES, LEASE_MS } = require('./store');
 const dreams = require('./dream');
+const duplicates = require('./duplicates');
 const { inspect } = require('./guard');
 const checks = require('./checks');
 const gitx = require('./git');
@@ -467,8 +468,9 @@ function applyLine(store, raw) {
       case 'new': case 'add': {
         const parsed = parseNew(rest);
         if (!parsed.title) throw new Error('write "new [P0-P3] <title> [files: a.js, src/] [after: <task>] [skills: review] [criteria: x; y] [review]"');
-        const t = store.createTask({ ...parsed, actor });
-        return { ok: true, message: `created ${t.id} (P${t.priority})` };
+        const t = duplicates.noted(store, store.createTask({ ...parsed, actor }));
+        const [twin] = t.similar || [];
+        return { ok: true, message: `created ${t.id} (P${t.priority})${twin ? ` · looks like ${twin.id} "${twin.title}" (${twin.status}${twin.assignee ? `, ${twin.assignee}` : ''}): same work?` : ''}` };
       }
       case 'inbox': {
         const r = store.inbox({ actor });

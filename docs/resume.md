@@ -12,7 +12,7 @@ A local reader can use any of three interfaces. No client, model or remote servi
 - `format` is `agenthaven.resume/v1`. Reject unknown versions. The envelope carries workspace, id, version, title, status, assignee and leaseUntil. Absence of an owner or lease conveys no rights.
 - goal, doneWhen and objective describe intent. progress, progressNote, lastTransfer (including automatic expiry) and lastManual (including earlier nextSteps) are historical. The last manual advice can be stale.
 - scope is declared paths only. Inspect the diff separately. skills, usage, budget, blockedReason, reviewRequired, criteriaDone, openCriteria, openQuestions and dependencies retain constraints. An absent dependency has status unknown and may have been archived.
-- possibleDuplicates lists at most five other unfinished IDs with matching normalized titles and overlapping or unspecified paths. Check the tasks before proceeding. No automatic deletion or consolidation.
+- possibleDuplicates lists at most five other unfinished IDs that look like the same work (`find_duplicates` explains why). Check the tasks before proceeding. No automatic deletion or consolidation.
 - reportedVerification is self-report. receiptStatus is the latest recorded status for submittedSha, or null without a matching record. Recheck the current commit and review gates before integration.
 - omitted names clipped fields. Limits include 12 paths, 8 open criteria, 5 questions, 1,000 objective characters and 500 per summary, next step, question or verification. No comments, private inbox, raw check output, related notes or metric history. The snapshot can still contain sensitive project text.
 

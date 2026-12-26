@@ -6,6 +6,7 @@ const reservations = require('./reservations');
 const stale = require('./stale');
 const archive = require('./archive');
 const links = require('./links');
+const duplicates = require('./duplicates');
 const landing = require('./landing');
 
 const str = (description) => ({ type: 'string', description });
@@ -40,6 +41,10 @@ const EXTRA = [
   { name: 'link_tasks', description: 'Link a task to another: discovered-from (found while working on it), duplicates, supersedes or relates-to. Links are context for the next agent; they do not block a claim (use dependsOn for order).',
     inputSchema: { type: 'object', properties: { ...id, to: str('The other task id'), type: { type: 'string', enum: links.TYPES, description: 'Default relates-to' }, remove: { type: 'boolean', description: 'Remove the link instead' } }, required: ['id', 'to'] },
     run: (s, a, actor) => links.linkTasks(s, a.id, { actor, to: a.to, type: a.type || 'relates-to', remove: Boolean(a.remove) }) },
+  { name: 'find_duplicates', description: 'Find work that is on the board twice. With a title (and files, description): tasks that look like the one you want to add. With an id: tasks that look like that one. With neither: all pairs of look-alikes with an open task. Rare words count most; files that do not overlap or other numbers in the title mean different work. A hint: it changes nothing.',
+    inputSchema: { type: 'object', properties: { id: str('An existing task'), title: str('Title of a task you want to add'), description: str('Its description'), files: list('Its files'),
+      limit: { type: 'integer', minimum: 1, maximum: duplicates.LIMITS.max, description: 'Results (default 20)' }, min: { type: 'number', minimum: 0.3, maximum: 1, description: 'Lowest score to report (default 0.6)' } } },
+    run: (s, a) => duplicates.find(s, a) },
   { name: 'land_task', description: 'Put your finished task (done, and approved when it needs review) in the landing queue: AgentHaven merges its branch onto the current target in a scratch worktree, runs the checks on the merged result and lands it only when green. A conflict or failing check comes back to you as a task with the exact context. Then call run_landing.',
     inputSchema: { type: 'object', properties: { ...id, branch: str('Only for a task without a worktree: the branch its work is on'), remove: { type: 'boolean', description: 'Take the task out of the queue instead' } }, required: ['id'] },
     run: (s, a, actor) => (a.remove ? landing.dequeue(s, a.id, { actor }) : landing.enqueue(s, a.id, { actor, branch: a.branch })) },
@@ -67,10 +72,10 @@ function register({ TOOLS, PROFILES, READ_ONLY, IDEMPOTENT }) {
   TOOLS.push(...EXTRA);
   PROFILES.code.push('reserve_files', 'release_files', 'list_reservations', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
   PROFILES.review.push('landing_queue', 'landing_forecast');
-  PROFILES.plan.push('link_tasks', 'archive_task', 'list_archive', 'landing_forecast');
+  PROFILES.plan.push('link_tasks', 'find_duplicates', 'archive_task', 'list_archive', 'landing_forecast');
   PROFILES.team.push('list_reservations', 'stale_tasks');
-  PROFILES.lead.push('stale_tasks', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
-  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'landing_queue', 'landing_forecast']) READ_ONLY.add(name);
+  PROFILES.lead.push('stale_tasks', 'find_duplicates', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
+  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'find_duplicates', 'landing_queue', 'landing_forecast']) READ_ONLY.add(name);
   for (const name of ['release_files', 'link_tasks', 'land_task']) IDEMPOTENT.add(name); // queueing a queued task answers with its place
 
   const create = TOOLS.find((t) => t.name === 'create_task');

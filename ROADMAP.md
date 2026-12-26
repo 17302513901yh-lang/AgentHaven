@@ -9,7 +9,7 @@ contributors; comment on the issue before you start.
 
 - [x] **Claude Code plugin with hooks**: a briefing at session start, edits to files another agent has claimed are refused, and a nudge to report or hand off before going quiet on a task.
 - [x] **Slash commands** from MCP prompts: `next`, `handoff`, `review`, `status`, `plan`, `land`, `dream`.
-- [x] **Tool profiles**: a small set of core tools to start with (20 of 57 today, about half the tool-description text), more with `enable_tools` or by role.
+- [x] **Tool profiles**: a small set of core tools to start with (20 of 58 today, about half the tool-description text), more with `enable_tools` or by role.
 - [x] **Tool annotations**: read-only and destructive tools are marked, so clients ask less.
 - [x] **Compact, structured results**: about 30% fewer tokens, plus `structuredContent`.
 - [x] **One board name per session**: `claude-code` and `claude-code#2` no longer share claims.

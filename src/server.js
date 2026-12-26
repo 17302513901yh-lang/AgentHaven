@@ -11,6 +11,7 @@ const path = require('node:path');
 const { Store, ValidationError, defaultDataDir, isReservedKey } = require('./store');
 const workboard = require('./workboard');
 const dreams = require('./dream');
+const duplicates = require('./duplicates');
 const checks = require('./checks');
 const gitx = require('./git');
 const connect = require('./connect');
@@ -123,12 +124,17 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
       ? board.pageTasks(a.s, { status: q.get('status') || undefined, assignee: q.get('assignee') || undefined, ready: q.get('ready') ?? undefined, limit: q.get('limit') ?? undefined, cursor: q.get('cursor') ?? undefined, fields: q.get('fields') ?? undefined, actor: a.actor })
       : a.s.listTasks({ status: q.get('status') || undefined, assignee: q.get('assignee') || undefined }))],
     ['POST', /^\/api\/tasks$/, (q, b, a) => board.createTask(a.s, { ...b, actor: a.actor })],
+    ['GET', /^\/api\/duplicates$/, (q, b, a) => {
+      const number = (k) => (q.has(k) ? Number(q.get(k)) : undefined);
+      return duplicates.find(a.s, { id: q.get('id') ?? undefined, title: q.get('title') ?? undefined, description: q.get('description') ?? undefined,
+        files: q.has('file') ? q.getAll('file') : undefined, limit: number('limit'), min: number('min') });
+    }],
     ['GET', /^\/api\/tasks\/next$/, (q, b, a) => a.s.nextTask({ actor: a.actor, claim: false })],
-    ['POST', /^\/api\/tasks\/next$/, (q, b, a) => { const r = a.s.nextTask({ actor: a.actor, claim: b.claim !== false, skills: b.skills }); if (r.task) r.task = lessons(a.s, r.task, a.actor); return r; }],
+    ['POST', /^\/api\/tasks\/next$/, (q, b, a) => { const r = a.s.nextTask({ actor: a.actor, claim: b.claim !== false, skills: b.skills }); if (r.task) r.task = lessons(a.s, duplicates.busy(a.s, r.task, a.actor), a.actor); return r; }],
     ['GET', /^\/api\/tasks\/([\w-]+)$/, (q, b, a, id) => lessons(a.s, a.s.getTask(id), a.actor)],
     ['PATCH', /^\/api\/tasks\/([\w-]+)$/, (q, b, a, id) => a.s.updateTask(id, { ...b, actor: a.actor })],
     ['DELETE', /^\/api\/tasks\/([\w-]+)$/, (q, b, a, id) => a.s.deleteTask(id, { version: q.has('version') ? Number(q.get('version')) : undefined, actor: a.actor })],
-    ['POST', /^\/api\/tasks\/([\w-]+)\/claim$/, (q, b, a, id) => lessons(a.s, a.s.claimTask(id, { actor: a.actor }), a.actor)],
+    ['POST', /^\/api\/tasks\/([\w-]+)\/claim$/, (q, b, a, id) => lessons(a.s, duplicates.busy(a.s, a.s.claimTask(id, { actor: a.actor }), a.actor), a.actor)],
     ['GET', /^\/api\/guard$/, (q, b, a) => a.s.guardLog({ limit: Number(q.get('limit')) || 50 })],
     ['POST', /^\/api\/notes\/([\w-]+)\/release$/, (q, b, a, id) => { humanOnly(a); return a.s.releaseNote(id, { actor: a.actor }); }],
     ['POST', /^\/api\/notes\/([\w-]+)\/remove$/, (q, b, a, id) => { humanOnly(a); return a.s.releaseNote(id, { actor: a.actor, remove: true }); }],

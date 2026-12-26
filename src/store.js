@@ -842,15 +842,7 @@ class Store {
     const last = t.handoffs.at(-1);
     const open = t.criteria.filter(c => !c.done);
     const questions = t.questions.filter(q => !q.answer);
-    const titleKey = title => title.normalize('NFKC').toLowerCase().trim().replace(/\s+/gu, ' ');
-    const key = titleKey(t.title);
-    const possibleDuplicates = [];
-    for (const other of data.tasks) {
-      if (other.id === id || other.status === 'done' || titleKey(other.title) !== key) continue;
-      if (t.files.length && other.files.length && !t.files.some(f => other.files.some(g => overlaps(f, g)))) continue;
-      possibleDuplicates.push(other.id);
-      if (possibleDuplicates.length > 5) break;
-    }
+    const possibleDuplicates = require('./duplicates').similar(data, t, { limit: 6, only: o => o.status !== 'done' }).map(o => o.id);
     const byId = new Map(data.tasks.map(d => [d.id, d]));
     return {
       format: 'agenthaven.resume/v1', workspace: this.workspace, id, version: t.version,
@@ -902,8 +894,9 @@ class Store {
     };
   }
 
-  createTask({ title, description, files, dependsOn, priority, skills, criteria, review, budget, parent, reviewsRequired, reviewer, actor }) {
+  createTask({ title, description, files, dependsOn, priority, skills, criteria, review, budget, parent, reviewsRequired, reviewer, unique, actor }) {
     actor = requireText(actor, 'actor', 100);
+    if (unique !== undefined && typeof unique !== 'boolean') throw new ValidationError('unique must be true or false');
     return this.withLock((data) => {
       const id = newId('task');
       const task = upgradeTask({
@@ -927,6 +920,7 @@ class Store {
         updatedAt: now(),
         version: 1,
       });
+      if (unique) require('./duplicates').assertUnique(data, task);
       Store.seen(data, actor);
       data.tasks.push(task);
       Store.log(data, actor, 'task.created', task.id, task.title);

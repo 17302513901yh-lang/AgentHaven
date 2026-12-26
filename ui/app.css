@@ -194,6 +194,8 @@ fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 10px}legend{
 .connect-btn.on .dot{background:var(--ok)}.connect-btn.warn .dot{background:var(--warn)}
 .connect-banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 20px;background:color-mix(in srgb,var(--ok) 12%,var(--panel));border-bottom:1px solid var(--line);font-size:13px}
 .connect-banner[hidden]{display:none}
+.connect-banner.similar{background:color-mix(in srgb,var(--warn) 12%,var(--panel))}
+#similar-list{display:flex;flex-wrap:wrap;gap:6px}
 #connect-dialog{width:min(640px,94vw)}
 #connect-dialog label.check{display:flex;flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;color:var(--ink)}
 #connect-dialog label.check input{margin-top:3px}

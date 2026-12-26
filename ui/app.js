@@ -371,7 +371,7 @@ $('#task-form').addEventListener('submit', (e) => {
   const t = editing;
   const run = t.id
     ? () => api(`/api/tasks/${t.id}`, { method: 'PATCH', body: { ...body, version: t.version, status: f.status.value, assignee: f.assignee.value.trim() || null } })
-    : () => api('/api/tasks', { method: 'POST', body });
+    : () => createTask(body);
   act(run).then((ok) => { if (ok) { $('#task-dialog').close(); if (!t.id) $('#task-title').value = ''; } });
 });
 $('#crit-add').addEventListener('click', () => {
@@ -440,6 +440,17 @@ $('#dlg-delete').addEventListener('click', () => {
 });
 $('#task-dialog').addEventListener('close', () => { editing = null; if (pending) refresh(); });
 
+// A new task that looks like one on the board: say so, and let the person open the other one.
+async function createTask(body) {
+  const made = await api('/api/tasks', { method: 'POST', body });
+  const twins = made.similar || [];
+  $('#similar-banner').hidden = !twins.length;
+  $('#similar-list').replaceChildren(...twins.slice(0, 3).map((t) => el('button', { type: 'button', className: 'ghost inline-btn',
+    textContent: `${t.title} (${LABELS[t.status]}${t.assignee ? `, ${t.assignee}` : ''})`, onclick: () => openTask(t.id) })));
+  return made;
+}
+$('#similar-ok').addEventListener('click', () => { $('#similar-banner').hidden = true; });
+
 // ---- quick add, notes, filters -----------------------------------------------------
 
 $('#new-task').addEventListener('submit', (e) => {
@@ -447,7 +458,7 @@ $('#new-task').addEventListener('submit', (e) => {
   const title = e.target.title.value;
   const priority = Number(e.target.priority.value);
   e.target.title.value = '';
-  act(() => api('/api/tasks', { method: 'POST', body: { title, priority } }));
+  act(() => createTask({ title, priority }));
 });
 $('#new-task-more').addEventListener('click', () => openTask(null));
 $('#new-note').addEventListener('submit', (e) => {

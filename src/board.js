@@ -11,6 +11,7 @@
 const { Store, ValidationError, ConflictError, NotFoundError, STATUSES, ACTIVE, overlaps, normFile, isReservedKey, assertPlainPath } = require('./store');
 const guard = require('./guard');
 const reservations = require('./reservations');
+const duplicates = require('./duplicates');
 
 const PAGE = { limit: 50, max: 200 };
 const SEARCH = { limit: 10, max: 50, terms: 8, snippet: 160 };
@@ -406,9 +407,10 @@ function setTemplate(store, { actor, name, template } = {}) {
 const union = (a = [], b = []) => [...new Set([...a, ...(Array.isArray(b) ? b : [])])];
 
 // `createTask` with an optional template: the template fills what the caller left
-// out; criteria, skills and files of both are combined.
+// out; criteria, skills and files of both are combined. The answer names tasks that
+// look like the same work (`similar`); with `unique` such a task is refused instead.
 function createTask(store, { template, ...args } = {}) {
-  if (template === undefined || template === null || template === '') return store.createTask(args);
+  if (template === undefined || template === null || template === '') return duplicates.noted(store, store.createTask(args));
   if (typeof template !== 'string') throw new ValidationError('template must be a template name');
   const all = templatesOf(store.getSettings());
   if (!Object.hasOwn(all, template)) {
@@ -428,7 +430,7 @@ function createTask(store, { template, ...args } = {}) {
   if (t.criteria || args.criteria) merged.criteria = union(t.criteria, args.criteria);
   if (t.skills || args.skills) merged.skills = union(t.skills, args.skills);
   if (t.files || args.files) merged.files = union(t.files, args.files);
-  const task = store.createTask(merged);
+  const task = duplicates.noted(store, store.createTask(merged));
   return { ...task, template };
 }
 
