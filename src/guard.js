@@ -68,6 +68,8 @@ const SECRET_RULES = [
   ['Terraform Cloud API token', /(?<![A-Za-z0-9_-])[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_-]{60,70}(?![A-Za-z0-9_-])/g],
   // Brevo's xkeysib- API keys use a 64-hex segment and a 16-character suffix. The delimiter and exact lengths prevent matching a mere prefix.
   ['Brevo API key', /(?<![A-Za-z0-9_-])xkeysib-[0-9a-fA-F]{64}-[A-Za-z0-9]{16}(?![A-Za-z0-9_-])/g],
+  // Twilio API keys are marked with SK followed by 32 hexadecimal characters.
+  ['Twilio API key', /(?<![A-Za-z0-9_])SK[0-9a-fA-F]{32}(?![A-Za-z0-9_])/g],
   ['SendGrid key', /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?=[^A-Za-z0-9_-]|$)/g],
   // The encoded JSON payload is bounded; the last 43 characters are the secret.
   // Sentry user tokens carry the sntryu_ prefix and a 64-character lowercase hexadecimal body.
