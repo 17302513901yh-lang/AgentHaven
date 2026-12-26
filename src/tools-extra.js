@@ -7,6 +7,7 @@ const stale = require('./stale');
 const archive = require('./archive');
 const links = require('./links');
 const duplicates = require('./duplicates');
+const performance = require('./performance');
 const landing = require('./landing');
 
 const str = (description) => ({ type: 'string', description });
@@ -45,6 +46,12 @@ const EXTRA = [
     inputSchema: { type: 'object', properties: { id: str('An existing task'), title: str('Title of a task you want to add'), description: str('Its description'), files: list('Its files'),
       limit: { type: 'integer', minimum: 1, maximum: duplicates.LIMITS.max, description: 'Results (default 20)' }, min: { type: 'number', minimum: 0.3, maximum: 1, description: 'Lowest score to report (default 0.6)' } } },
     run: (s, a) => duplicates.find(s, a) },
+  { name: 'agent_performance', description: 'What each agent has shown here, per kind of work: accepted at once, after corrections, broke the target or let the claim expire, with a score, how sure it is, median minutes and cost. From this board\'s log, corrected for few results and for hard areas.',
+    inputSchema: { type: 'object', properties: { agent: str('Only this agent (its other windows, name#2, count along)'), area: str('Only this kind of work: a skill ("review") or an area from the answer ("files:src/api")'), limit: { type: 'integer', minimum: 1, maximum: performance.LIMITS.max, description: 'Agents (default 20)' } } },
+    run: (s, a) => performance.report(s, a) },
+  { name: 'match_agents', description: 'Who fits a task: the agents that may take it now (skills, online, files free), ranked by their results in this kind of work and what they have in hand, with the blockers of the others. A suggestion: it assigns nothing and starts no agent.',
+    inputSchema: { type: 'object', properties: { ...id, limit: { type: 'integer', minimum: 1, maximum: performance.LIMITS.max, description: 'Agents (default 5)' } }, required: ['id'] },
+    run: (s, a) => performance.match(s, a.id, { limit: a.limit }) },
   { name: 'land_task', description: 'Put your finished task (done, and approved when it needs review) in the landing queue: AgentHaven merges its branch onto the current target in a scratch worktree, runs the checks on the merged result and lands it only when green. A conflict or failing check comes back to you as a task with the exact context. Then call run_landing.',
     inputSchema: { type: 'object', properties: { ...id, branch: str('Only for a task without a worktree: the branch its work is on'), remove: { type: 'boolean', description: 'Take the task out of the queue instead' } }, required: ['id'] },
     run: (s, a, actor) => (a.remove ? landing.dequeue(s, a.id, { actor }) : landing.enqueue(s, a.id, { actor, branch: a.branch })) },
@@ -72,10 +79,10 @@ function register({ TOOLS, PROFILES, READ_ONLY, IDEMPOTENT }) {
   TOOLS.push(...EXTRA);
   PROFILES.code.push('reserve_files', 'release_files', 'list_reservations', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
   PROFILES.review.push('landing_queue', 'landing_forecast');
-  PROFILES.plan.push('link_tasks', 'find_duplicates', 'archive_task', 'list_archive', 'landing_forecast');
+  PROFILES.plan.push('link_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'list_archive', 'landing_forecast');
   PROFILES.team.push('list_reservations', 'stale_tasks');
-  PROFILES.lead.push('stale_tasks', 'find_duplicates', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
-  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'find_duplicates', 'landing_queue', 'landing_forecast']) READ_ONLY.add(name);
+  PROFILES.lead.push('stale_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
+  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'find_duplicates', 'agent_performance', 'match_agents', 'landing_queue', 'landing_forecast']) READ_ONLY.add(name);
   for (const name of ['release_files', 'link_tasks', 'land_task']) IDEMPOTENT.add(name); // queueing a queued task answers with its place
 
   const create = TOOLS.find((t) => t.name === 'create_task');

@@ -6,12 +6,14 @@
 // Without --agent (or AGENTHAVEN_AGENT) a command acts as the person at this
 // computer, like `agenthaven repo` and `agenthaven checks`.
 const { reservations, stale, archive, links, policy, webhooks, landing } = require('./board-extras');
+const performance = require('./performance');
 const { ValidationError } = require('./store');
 
-const COMMANDS = ['reserve', 'release', 'reservations', 'stale', 'archive', 'restore', 'relate', 'policy', 'dod', 'webhooks', 'land'];
+const COMMANDS = ['reserve', 'release', 'reservations', 'stale', 'archive', 'restore', 'relate', 'policy', 'dod', 'webhooks', 'land', 'performance', 'match'];
 // The `name=value` options of each command; any other word stays a word (a path, a DoD line).
 const OPTIONS = {
   reserve: ['ttl', 'task'], release: ['task'], stale: ['limit'], archive: ['offset', 'limit'], policy: ['staleHours', 'archiveDays'], webhooks: ['events', 'secret'],
+  performance: ['agent', 'area', 'limit'], match: ['limit'],
   land: ['branch', 'mode', 'batch', 'auto', 'max', 'limit', 'offset'],
 };
 // ... and of each `land` verb, with how many plain words it takes (the verb included).
@@ -26,6 +28,8 @@ const HELP = `  agenthaven reserve <path|glob> ... [ttl=30] [task=<id>]    reser
   agenthaven archive [<task id> | list [text] [offset=0] [limit=20]]   archive a done task, or list the archive
   agenthaven restore <task id>                               bring an archived task back
   agenthaven relate <task> <type> <other task> [remove]      link tasks: discovered-from, duplicates, supersedes, relates-to
+  agenthaven performance [agent=<name>] [area=<skill>] [limit=20]   what each agent has shown it can do here
+  agenthaven match <task id> [limit=5]                       who fits this task; a suggestion, nothing is assigned
   agenthaven policy [staleHours=72] [archiveDays=30]         human: show or set the board policy
   agenthaven dod [add <text> | remove <number> | clear]      human: the Definition of Done every new task gets
   agenthaven webhooks [add <url> [events=task.done,task.*] [allow-remote] | remove <id> | test <id>]   human: POST board events to a URL
@@ -140,6 +144,8 @@ function run(cmd, words, { store, agent } = {}) {
       }
       return landing.enqueue(s, taskId(verb), { actor, branch: opts.branch });
     }
+    case 'performance': return performance.report(s, { agent: opts.agent, area: opts.area, limit: opts.limit === undefined ? undefined : whole(opts.limit, 'limit') });
+    case 'match': return performance.match(s, require('./cli').resolveId(s, need(rest[0], 'match <task id> [limit=5]')), { limit: opts.limit === undefined ? undefined : whole(opts.limit, 'limit') });
     default: throw new ValidationError(`unknown command ${cmd}`);
   }
 }

@@ -12,6 +12,7 @@ const { Store, ValidationError, defaultDataDir, isReservedKey } = require('./sto
 const workboard = require('./workboard');
 const dreams = require('./dream');
 const duplicates = require('./duplicates');
+const performance = require('./performance');
 const checks = require('./checks');
 const gitx = require('./git');
 const connect = require('./connect');
@@ -179,6 +180,8 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
     ['GET', /^\/api\/notes$/, (q, b, a) => a.s.listNotes({ query: q.get('q') || undefined })],
     ['POST', /^\/api\/notes$/, (q, b, a) => a.s.addNote({ ...b, actor: a.actor })],
     ['GET', /^\/api\/claims$/, (q, b, a) => a.s.fileClaims()],
+    ['GET', /^\/api\/agents\/performance$/, (q, b, a) => performance.report(a.s, { agent: q.get('agent') ?? undefined, area: q.get('area') ?? undefined, limit: q.has('limit') ? Number(q.get('limit')) : undefined })],
+    ['GET', /^\/api\/tasks\/([\w-]+)\/match$/, (q, b, a, id) => performance.match(a.s, id, { limit: q.has('limit') ? Number(q.get('limit')) : undefined })],
     ['GET', /^\/api\/agents$/, (q, b, a) => a.s.listAgents()],
     ['POST', /^\/api\/agents$/, (q, b, a) => a.s.registerAgent({ ...b, actor: a.actor })],
     ['POST', /^\/api\/heartbeat$/, (q, b, a) => a.s.heartbeat({ ...b, actor: a.actor })],
