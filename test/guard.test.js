@@ -44,6 +44,24 @@ test('guard: legacy Notion integration tokens are removed without masking identi
   ]) {
     assert.deepEqual(inspect(ordinary).secrets, [], ordinary.slice(0, 80));
     assert.equal(inspect(ordinary).text, ordinary);
+test('guard: classifies OpenRouter keys separately from OpenAI keys', () => {
+  const token = 'sk-or-v1-' + 'Ab3d'.repeat(16); // 64 synthetic hex digits.
+  for (const input of [token, `OpenRouter credential: ${token}`]) {
+    const scanned = inspect(input);
+    assert.deepEqual(scanned.secrets, ['OpenRouter API key']);
+    assert.equal(scanned.text, input.replace(token, '[OpenRouter API key removed]'));
+    assert.deepEqual(inspect(scanned.text).secrets, [], 'redaction must be idempotent');
+  }
+  const openai = 'sk-proj-' + 'Ab3d'.repeat(9);
+  assert.deepEqual(inspect(openai).secrets, ['OpenAI key']);
+  for (const ordinary of [
+    'sk-or-v1-', 'sk-or-v1-' + 'A'.repeat(63),
+    'sk-or-v1-' + 'A'.repeat(65),
+    'sk-or-v2-' + 'A'.repeat(64),
+    'prefix_' + token, 'not' + token, token + '_suffix',
+    'sk-or-v1-' + 'a'.repeat(150_000),
+  ]) {
+    assert.deepEqual(inspect(ordinary).secrets, [], ordinary.slice(0, 80));
   }
 });
 
