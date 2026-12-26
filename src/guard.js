@@ -81,6 +81,8 @@ const SECRET_RULES = [
   ['Supabase secret key', /(?<![A-Za-z0-9_])sb_secret_(?=[A-Za-z0-9_-]{0,30}[A-Z])[A-Za-z0-9_-]{22}_[A-Za-z0-9_-]{8}(?![A-Za-z0-9_-])/g],
   // Scoped Supabase management PATs begin with sbp_fc; length floor is a detection heuristic.
   ['Supabase scoped PAT', /(?<![A-Za-z0-9_-])sbp_fc[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-])/g],
+  // Trigger.dev environment keys include tr_prod_/tr_stg_/tr_preview_ and newer _sk_ variants; distinguish secret keys from brief identifiers.
+  ['Trigger.dev secret key', /(?<![A-Za-z0-9_])tr_(?:prod|stg|preview)(?:_sk)?_[A-Za-z0-9_-]{24,128}(?![A-Za-z0-9_-])/g],
   // Vercel's five credential types have distinct prefixes; the opaque payload
   // bound is a detection heuristic, not a fixed-format token validator.
   // Heroku's v2 keys contain the HRKU-AA marker and a 58-character token body.
