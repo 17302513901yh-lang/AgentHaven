@@ -110,6 +110,9 @@ const SECRET_RULES = [
   ['GitLab CI job token', /(?<![A-Za-z0-9_-])(?:[A-Za-z0-9][A-Za-z0-9_-]{1,31}-)?glcbt-(?=[A-Za-z0-9_.-]*[A-Z])(?:[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|[A-Za-z0-9_-]{20,128})(?![A-Za-z0-9_.-])/g],
   // Legacy GitLab runner registration credentials use the distinctive GR1348941 prefix.
   ['GitLab legacy runner registration token', /(?<![A-Za-z0-9_-])GR1348941[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])/g],
+  // CircleCI's typed personal/project tokens contain a base58 UUID and a
+  // 40-character hexadecimal credential. Require complete token boundaries.
+  ['CircleCI API token', /(?<![A-Za-z0-9_-])CCIP(?:AT|RJ)_[1-9A-HJ-NP-Za-km-z]{20,30}_[0-9a-fA-F]{40}(?![A-Za-z0-9_-])/g],
   ['GitLab runner authentication token', /(?<![A-Za-z0-9_-])(?:glrt|glrtr)-[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_-])/g],
   // GitLab pipeline trigger tokens use the distinct glptt- prefix. Require
   // a mixed-case opaque payload to avoid masking identifiers from docs.
