@@ -34,6 +34,9 @@ appears on this page, so GitHub secret scanning has nothing to flag.
 | Hugging Face token | prefix `hf_` followed by 30 or more letters and digits |
 | LangSmith API key | prefix `lsv2_pt_` or `lsv2_sk_` and a bounded body of 24–256 characters that contains at least one uppercase letter |
 | NVIDIA NGC API key | prefix `nvapi-` followed by 24 or more characters that contain at least one uppercase letter |
+| OpenRouter API key | prefix `sk-or-v1-` followed by exactly 64 hexadecimal digits; any other `sk-or-` value is still removed as an OpenAI key |
+| Perplexity API key | prefix `pplx-` followed by exactly 48 alphanumerics with at least one uppercase letter |
+| Pinecone API key | prefix `pcsk_`, a label of 5 or 6 alphanumerics, an underscore and 63 alphanumerics with at least one uppercase letter |
 | Google API key | prefix `AIza` followed by exactly 35 letters, digits, underscores or hyphens |
 
 ## Code hosting, CI and package registries
@@ -50,6 +53,16 @@ appears on this page, so GitHub secret scanning has nothing to flag.
 | GitLab deploy token | prefix `gldt-` followed by a bounded opaque body with at least one uppercase letter |
 | GitLab legacy runner registration token | prefix `GR1348941` followed by 20 alphanumeric, underscore or hyphen characters |
 | GitLab session cookie | the `_gitlab_session=` assignment followed by 20 or more cookie-safe characters |
+| GitLab OAuth app secret | prefix `gloas-` followed by exactly 64 characters with at least one uppercase letter |
+| GitLab Kubernetes agent token | prefix `glagent-` followed by exactly 50 characters with at least one uppercase letter |
+| GitLab SCIM token | prefix `glsoat-` followed by exactly 20 characters with at least one uppercase letter |
+| GitLab feed token | prefix `glft-` followed by exactly 20 characters with at least one uppercase letter |
+| GitLab incoming mail token | prefix `glimt-` followed by exactly 25 characters with at least one uppercase letter |
+| GitLab feature flag client token | prefix `glffct-` followed by exactly 20 characters with at least one uppercase letter |
+| GitLab workspace token | prefix `glwt-` followed by 20–128 characters with at least one uppercase letter |
+| CircleCI API token | prefix `CCIPAT_` or `CCIPRJ_`, 20–30 base58 characters, an underscore and 40 hexadecimal digits |
+| Octopus Deploy API key | prefix `API-` followed by exactly 26 uppercase letters and digits, at least one of them a digit |
+| Clojars deploy token | prefix `CLOJARS_` followed by exactly 60 lowercase hexadecimal digits |
 | Azure DevOps PAT | 75 alphanumerics, the literal marker `AZDO`, then 5 more alphanumerics |
 | SonarQube API token | one of the `squ_`, `sqa_`, `sqp_` prefixes followed by 40 lowercase hexadecimal digits |
 | Docker Hub access token | prefix `dckr_pat_` or `dckr_oat_` followed by 27 or more characters with at least one uppercase letter |
@@ -62,10 +75,19 @@ appears on this page, so GitHub secret scanning has nothing to flag.
 | Kind | Shape (described in words) |
 |---|---|
 | AWS access key | prefix `AKIA` or `ASIA` followed by 16 uppercase letters and digits |
+| AWS presigned URL signature | the value of an `X-Amz-Signature=` query parameter, exactly 64 hexadecimal digits; the rest of the URL stays |
+| Amazon Bedrock API key | prefix `ABSK` followed by 109–269 base64 characters and up to two padding characters |
 | Azure Storage account key | an `AccountKey=` assignment whose value is 86 base64 characters ending in `==` |
+| Azure Storage SAS signature | the value of the `sig=` parameter in a URL on an Azure Storage host (`blob`, `dfs`, `file`, `queue` or `table`); the rest of the URL stays |
 | Google Cloud Storage signed URL signature | the value of an `X-Goog-Signature=` query parameter, 64–1024 lowercase hexadecimal digits |
 | Google OAuth client secret | prefix `GOCSPX-` followed by exactly 28 characters |
 | Cloudflare API credential | one of the `cfk_`, `cfut_`, `cfat_` prefixes, then 40 alphanumerics and an 8-digit hexadecimal checksum |
+| Cloudflare Wrangler OAuth token | prefix `cfoat_` followed by 24 or more characters with at least one uppercase letter |
+| Fly.io macaroon token | prefix `fm2_` followed by 40 or more base64 characters with at least one uppercase letter |
+| Netlify authentication token | one of the `nfp_`, `nfc_`, `nfo_`, `nfu_`, `nfb_` prefixes followed by exactly 36 characters with at least one uppercase letter |
+| PlanetScale credential | prefix `pscale_tkn_`, `pscale_oauth_` or `pscale_pw_` followed by 32–64 characters with at least one uppercase letter |
+| Prefect Cloud API key | prefix `pnu_` followed by exactly 36 alphanumerics with at least one uppercase letter |
+| Trigger.dev secret key | prefix `tr_prod_`, `tr_stg_` or `tr_preview_`, optionally `sk_`, then 24–128 characters with at least one uppercase letter |
 | DigitalOcean token | one of the `dop_`, `doo_`, `dor_` prefixes, then `v1_` and 64 lowercase hexadecimal digits |
 | Databricks personal access token | prefix `dapi` followed by 32 hexadecimal digits |
 | Doppler authentication token | prefix `dp.` and a typed segment (`ct`, `pt`, `sa`, `said`, `scim`, `audit` or `st` with an optional environment slug), then 40–44 alphanumerics |
@@ -74,7 +96,11 @@ appears on this page, so GitHub secret scanning has nothing to flag.
 | Pulumi Cloud access token | prefix `pul-` followed by 40 lowercase hexadecimal digits |
 | Vercel API credential | one of the `vcp_`, `vci_`, `vca_`, `vcr_`, `vck_` prefixes followed by 40–80 alphanumerics |
 | Supabase secret key | prefix `sb_secret_`, 22 characters, an underscore and an 8-character checksum; the first part must contain an uppercase letter |
+| Supabase scoped PAT | prefix `sbp_fc` followed by 24 or more characters with at least one uppercase letter |
 | Grafana service account token | prefix `glsa_`, 32 alphanumerics, an underscore and 8 hexadecimal digits |
+| Grafana Cloud API token | prefix `glc_` followed by 32–400 base64 characters with at least one uppercase letter |
+| Honeycomb ingest API key | prefix `hc`, a region letter, `ic_` or `ik_`, then exactly 58 lowercase alphanumerics; the short public key ids stay |
+| New Relic user API key | prefix `NRAK-` followed by exactly 27 alphanumerics with at least one uppercase letter |
 | Tailscale key | prefix `tskey-`, a type word (`api`, `auth`, `client`, `scim` or `webhook`), then two hyphen-separated segments, the last containing an uppercase letter |
 | 1Password service account token | prefix `ops_eyJ` followed by a long bounded base64 payload and up to three padding characters |
 | 1Password Secret Key | prefix `A3-` followed by grouped uppercase letters and digits separated by hyphens |
@@ -82,7 +108,7 @@ appears on this page, so GitHub secret scanning has nothing to flag.
 | Sentry user token | prefix `sntryu_` followed by exactly 64 lowercase hexadecimal digits |
 | PostHog private token | prefix `phx_` or `phs_` with 48 or more base57 characters, or `pha_` or `phr_` with 44 or more; the payload must not look like an ordinary lowercase identifier |
 | Linear API key | prefix `lin_api_` followed by exactly 40 alphanumerics |
-| Notion integration token | prefix `ntn_`, 11 digits, then 35 alphanumerics |
+| Notion integration token | prefix `ntn_`, 11 digits, then 35 alphanumerics; or the older prefix `secret_` followed by exactly 43 alphanumerics |
 | Dynatrace API token | prefix `dt0` plus one letter and two digits, separated components of 24 and 64 uppercase alphanumeric characters |
 | Heroku API key v2 | prefix `HRKU-AA` followed by 58 alphanumeric, underscore or hyphen characters |
 | Inngest signing key | prefix `signkey-` followed by `prod`, `test` or `dev`, a hyphen, and exactly 64 hexadecimal digits |
@@ -100,11 +126,17 @@ appears on this page, so GitHub secret scanning has nothing to flag.
 | Slack app-level token | optional `xoxe.` prefix, then `xapp-`, a version number, an app ID starting with `A`, a numeric ID and a long secret segment |
 | Slack incoming webhook URL | a `hooks.slack.com` or `hooks.slack-gov.com` `/services/` URL with three path segments: a `T`/`E` ID, a `B` ID and a long token |
 | SendGrid key | prefix `SG.`, 22 characters, a dot and 43 characters |
+| Mailchimp API key | 32 hexadecimal digits followed by `-us` and a one- or two-digit data centre number |
+| Mailgun private API key | prefix `key-` followed by exactly 32 hexadecimal digits |
+| Twilio API key | prefix `SK` followed by exactly 32 hexadecimal digits |
 | Resend API key | prefix `re_` followed by 24 or more characters with at least one uppercase letter |
 | Brevo API key | prefix `xkeysib-` followed by 64 hexadecimal digits, a hyphen and 16 alphanumeric characters |
 | Postman API key | prefix `PMAK-` followed by 24 hexadecimal digits, a hyphen and 34 hexadecimal digits |
 | ReadMe API token | prefix `rdme_` followed by exactly 70 lowercase alphanumeric characters |
 | WakaTime API key | prefix `waka_` followed by a UUID-style hexadecimal value |
+| Airtable personal access token | prefix `pat`, 14 alphanumerics, a dot and a 64-character secret that is all hexadecimal or has an uppercase letter |
+| Dropbox OAuth access token | prefix `sl.` or `sl.u.` followed by 50 or more characters with at least one uppercase letter |
+| Figma personal access token | prefix `figd_` followed by 40–200 characters with at least one uppercase letter |
 
 ## Payments and commerce
 
@@ -124,9 +156,10 @@ appears on this page, so GitHub secret scanning has nothing to flag.
 | age identity private key | prefix `AGE-SECRET-KEY-1` followed by 58 Bech32-style characters |
 | OpenPGP private key | an ASCII-armored private-key block |
 | JWT | three base64url segments separated by dots, the first two starting with `eyJ` |
-| HTTP cookie header | a `Cookie:` or `Set-Cookie:` line containing at least one `name=value` pair; Guard keeps the header name and removes the value |
+| HTTP cookie header | a `Cookie:` or `Set-Cookie:` line containing at least one `name=value` pair; also inside a quoted shell argument; Guard keeps the header name and removes the value |
+| HTTP API credential | an `X-API-Key:` or `X-Auth-Token:` header line with any value, even a short one; Guard keeps the header name |
 | authorization token | an `Authorization:` header using `Bearer`, `Token`, `Basic` or `ApiKey` followed by a value, even a short one |
-| password | an assignment (with `:` or `=`) to a name such as `password`, `passwd`, `pwd`, `secret`, `secret_access_key`, `secret_key`, `api_key`, `access_token`, `auth_token` or `client_secret`, with a quoted or bare value of at least 6 characters; it also matches inside names like `DB_PASSWORD` |
+| password | an assignment (with `:` or `=`) to a name such as `password`, `passwd`, `pwd`, `secret`, `secret_access_key`, `secret_key`, `api_key`, `access_token`, `auth_token`, `session_token` or `client_secret`, with a quoted or bare value of at least 6 characters; it also matches inside names like `DB_PASSWORD` |
 | connection string password | a URI of the form `scheme://user:password@host`, where the password is the part between the colon and the `@` |
 
 ## What Guard deliberately does not redact

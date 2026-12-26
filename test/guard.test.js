@@ -28,40 +28,6 @@ test('guard: secret access key assignments cannot escape shared-memory redaction
   }
   for (const ordinary of ['Set AWS_SECRET_ACCESS_KEY in production', 'Secret access key rotation is scheduled']) {
     assert.deepEqual(inspect(ordinary).secrets, [], ordinary);
-test('guard: legacy Notion integration tokens are removed without masking identifiers', () => {
-  const token = 'secret_' + 'Ab3'.repeat(14) + 'X'; // Synthetic 43-character body.
-  for (const input of [token, `Notion credential: ${token}`]) {
-    const result = inspect(input);
-    assert.deepEqual(result.secrets, ['Notion integration token']);
-    assert.equal(result.text, input.replace(token, '[Notion integration token removed]'));
-    assert.deepEqual(inspect(result.text).secrets, [], 'redaction is idempotent');
-  }
-  for (const ordinary of [
-    'secret_key', 'secret_token_value',
-    'secret_' + 'A'.repeat(42), 'secret_' + 'A'.repeat(44),
-    'prefix_' + token, 'not' + token, token + '_suffix',
-    'secret_' + 'A'.repeat(150_000),
-  ]) {
-    assert.deepEqual(inspect(ordinary).secrets, [], ordinary.slice(0, 80));
-    assert.equal(inspect(ordinary).text, ordinary);
-test('guard: classifies OpenRouter keys separately from OpenAI keys', () => {
-  const token = 'sk-or-v1-' + 'Ab3d'.repeat(16); // 64 synthetic hex digits.
-  for (const input of [token, `OpenRouter credential: ${token}`]) {
-    const scanned = inspect(input);
-    assert.deepEqual(scanned.secrets, ['OpenRouter API key']);
-    assert.equal(scanned.text, input.replace(token, '[OpenRouter API key removed]'));
-    assert.deepEqual(inspect(scanned.text).secrets, [], 'redaction must be idempotent');
-  }
-  const openai = 'sk-proj-' + 'Ab3d'.repeat(9);
-  assert.deepEqual(inspect(openai).secrets, ['OpenAI key']);
-  for (const ordinary of [
-    'sk-or-v1-', 'sk-or-v1-' + 'A'.repeat(63),
-    'sk-or-v1-' + 'A'.repeat(65),
-    'sk-or-v2-' + 'A'.repeat(64),
-    'prefix_' + token, 'not' + token, token + '_suffix',
-    'sk-or-v1-' + 'a'.repeat(150_000),
-  ]) {
-    assert.deepEqual(inspect(ordinary).secrets, [], ordinary.slice(0, 80));
   }
 });
 
@@ -460,24 +426,6 @@ test('guard: redacts 1Password service account tokens without matching lookalike
   const started = process.hrtime.bigint();
   assert.deepEqual(inspect('ops_eyJ' + 'A'.repeat(150_000)).secrets, []);
   assert.ok(Number(process.hrtime.bigint() - started) / 1e6 < 500);
-});
-
-test('guard: removes long session-token assignments from shared agent text', () => {
-  const cases = [
-    ['AWS_SESSION_TOKEN=temporarysessionvalue', 'AWS_SESSION_TOKEN=[secret removed]'],
-    ['OAUTH_SESSION_TOKEN="readable session token"', 'OAUTH_SESSION_TOKEN="[secret removed]"'],
-    ["session_token: 'lowentropyvalue'", "session_token: '[secret removed]'"],
-    ['{"session_token": "local-synthetic-token"}', '{"session_token": "[secret removed]"}'],
-  ];
-  for (const [input, expected] of cases) {
-    const result = inspect(input);
-    assert.equal(result.text, expected, input);
-    assert.deepEqual(result.secrets, ['password'], input);
-    assert.deepEqual(inspect(result.text).secrets, [], 'redaction must be idempotent');
-  }
-  for (const ordinary of ['AWS_SESSION_TOKEN_COUNT=4', 'session_token field is optional', 'SESSION_TOKEN_ENABLED=true']) {
-    assert.deepEqual(inspect(ordinary).secrets, [], ordinary);
-  }
 });
 
 test('guard: redacts values after quoted JSON and YAML secret keys', () => {
@@ -1386,6 +1334,53 @@ test('guard: redact Google OAuth client secrets as complete tokens', () => {
     'prefix_' + token,
     token + '_suffix',
     'GOCSPX-' + 'a'.repeat(100_000),
+  ]) {
+    assert.deepEqual(inspect(ordinary).secrets, [], ordinary.slice(0, 80));
+  }
+});
+
+test('guard: legacy Notion integration tokens are removed without masking identifiers', () => {
+  const token = 'secret_' + 'Ab3'.repeat(14) + 'X'; // Synthetic 43-character body.
+  for (const input of [token, `Notion credential: ${token}`]) {
+    const result = inspect(input);
+    assert.deepEqual(result.secrets, ['Notion integration token']);
+    assert.equal(result.text, input.replace(token, '[Notion integration token removed]'));
+    assert.deepEqual(inspect(result.text).secrets, [], 'redaction is idempotent');
+  }
+  for (const ordinary of [
+    'secret_key', 'secret_token_value',
+    'secret_' + 'A'.repeat(42), 'secret_' + 'A'.repeat(44),
+    'prefix_' + token, 'not' + token, token + '_suffix',
+    'secret_' + 'A'.repeat(150_000),
+  ]) {
+    assert.deepEqual(inspect(ordinary).secrets, [], ordinary.slice(0, 80));
+    assert.equal(inspect(ordinary).text, ordinary);
+  }
+});
+
+test('guard: classifies OpenRouter keys separately from OpenAI keys', () => {
+  const token = 'sk-or-v1-' + 'Ab3d'.repeat(16); // 64 synthetic hex digits.
+  for (const input of [token, `OpenRouter credential: ${token}`]) {
+    const scanned = inspect(input);
+    assert.deepEqual(scanned.secrets, ['OpenRouter API key']);
+    assert.equal(scanned.text, input.replace(token, '[OpenRouter API key removed]'));
+    assert.deepEqual(inspect(scanned.text).secrets, [], 'redaction must be idempotent');
+  }
+  const openai = 'sk-proj-' + 'Ab3d'.repeat(9);
+  assert.deepEqual(inspect(openai).secrets, ['OpenAI key']);
+  for (const ordinary of [
+    'sk-or-v1-', 'prefix_' + token, 'not' + token,
+  ]) {
+    assert.deepEqual(inspect(ordinary).secrets, [], ordinary.slice(0, 80));
+  }
+  // Not the exact OpenRouter shape: the generic sk- rule still removes it.
+  for (const other of [
+    'sk-or-v1-' + 'A'.repeat(63), 'sk-or-v1-' + 'A'.repeat(65), 'sk-or-v2-' + 'A'.repeat(64), token + '_suffix',
+  ]) {
+    assert.deepEqual(inspect(other).secrets, ['OpenAI key'], other.slice(0, 80));
+  }
+});
+
 test('guard: redact CircleCI personal and project API tokens', () => {
   for (const prefix of ['CCIPAT', 'CCIPRJ']) {
     const token = prefix + '_' + 'Ab3x'.repeat(6) + '_' + 'a1b2c3d4'.repeat(5);
@@ -1406,6 +1401,9 @@ test('guard: redact CircleCI personal and project API tokens', () => {
     token + '_suffix',
   ]) {
     assert.deepEqual(inspect(ordinary).secrets, [], ordinary.slice(0, 80));
+  }
+});
+
 test('guard: redact Azure Storage SAS URL signatures while preserving URL context', () => {
   const raw = 'Ab1+/'.repeat(8) + 'xyz=';
   const encoded = encodeURIComponent(raw);
@@ -1430,5 +1428,23 @@ test('guard: redact Azure Storage SAS URL signatures while preserving URL contex
     'The query parameter sig may authenticate a SAS URL.',
   ]) {
     assert.deepEqual(inspect(ordinary).secrets, [], 'ordinary context should not be redacted');
+  }
+});
+
+test('guard: removes long session-token assignments from shared agent text', () => {
+  const cases = [
+    ['AWS_SESSION_TOKEN=temporarysessionvalue', 'AWS_SESSION_TOKEN=[secret removed]'],
+    ['OAUTH_SESSION_TOKEN="readable session token"', 'OAUTH_SESSION_TOKEN="[secret removed]"'],
+    ["session_token: 'lowentropyvalue'", "session_token: '[secret removed]'"],
+    ['{"session_token": "local-synthetic-token"}', '{"session_token": "[secret removed]"}'],
+  ];
+  for (const [input, expected] of cases) {
+    const result = inspect(input);
+    assert.equal(result.text, expected, input);
+    assert.deepEqual(result.secrets, ['password'], input);
+    assert.deepEqual(inspect(result.text).secrets, [], 'redaction must be idempotent');
+  }
+  for (const ordinary of ['AWS_SESSION_TOKEN_COUNT=4', 'session_token field is optional', 'SESSION_TOKEN_ENABLED=true']) {
+    assert.deepEqual(inspect(ordinary).secrets, [], ordinary);
   }
 });

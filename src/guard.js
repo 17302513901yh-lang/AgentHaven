@@ -41,8 +41,6 @@ const SECRET_RULES = [
   // OpenPGP secret-key armor uses PRIVATE KEY BLOCK, unlike PEM PRIVATE KEY.
   // Mask the entire block, including a truncated block without its END line.
   ['OpenPGP private key', /-----BEGIN PGP PRIVATE KEY BLOCK-----[\s\S]*?(?:-----END PGP PRIVATE KEY BLOCK-----|$)/g],
-  // Only complete 64-character Honeycomb ingest credentials; short hcaik_ IDs are public.
-  ['Honeycomb ingest API key', /(?<![A-Za-z0-9_-])hc[a-z]i[ck]_[a-z0-9]{58}(?![A-Za-z0-9_-])/g],
   // These headers are credentials even when their values have low entropy.
   ['HTTP API credential', /^([ \t]*(?:X-API-Key|X-Auth-Token)[ \t]*:[ \t]*)(?!\[API credential removed\])(?=[^\s\r\n])[^\r\n]+/gmi],
   ['private key', /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z ]+ )?PRIVATE KEY-----|$)/g],
@@ -50,7 +48,7 @@ const SECRET_RULES = [
   // OpenRouter's sk-or-v1- prefix identifies a distinct provider. Classify
   // the fixed 64-hex payload before handling generic sk- provider keys.
   ['OpenRouter API key', /(?<![A-Za-z0-9_-])sk-or-v1-[0-9a-fA-F]{64}(?![A-Za-z0-9_-])/g],
-  ['OpenAI key', /\bsk-(?!or-v1-)(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g],
+  ['OpenAI key', /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g],
   // Firecrawl keys use the documented fc- prefix. The uppercase requirement
   // and body-length bounds are heuristics to avoid masking ordinary identifiers,
   // not guarantees of the token format.
@@ -72,12 +70,6 @@ const SECRET_RULES = [
   ['Terraform Cloud API token', /(?<![A-Za-z0-9_-])[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_-]{60,70}(?![A-Za-z0-9_-])/g],
   // Brevo's xkeysib- API keys use a 64-hex segment and a 16-character suffix. The delimiter and exact lengths prevent matching a mere prefix.
   ['Brevo API key', /(?<![A-Za-z0-9_-])xkeysib-[0-9a-fA-F]{64}-[A-Za-z0-9]{16}(?![A-Za-z0-9_-])/g],
-  // Twilio API keys are marked with SK followed by 32 hexadecimal characters.
-  ['Twilio API key', /(?<![A-Za-z0-9_])SK[0-9a-fA-F]{32}(?![A-Za-z0-9_])/g],
-  // Mailchimp API keys append an -us data-centre suffix to 32 hex characters.
-  ['Mailchimp API key', /(?<![A-Za-z0-9_-])[0-9a-fA-F]{32}-us[0-9]{1,2}(?![A-Za-z0-9_-])/g],
-  // Mailgun private API keys use a key- prefix followed by 32 hexadecimal characters.
-  ['Mailgun private API key', /(?<![A-Za-z0-9_-])key-[0-9a-fA-F]{32}(?![A-Za-z0-9_-])/g],
   ['SendGrid key', /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?=[^A-Za-z0-9_-]|$)/g],
   // The encoded JSON payload is bounded; the last 43 characters are the secret.
   // Sentry user tokens carry the sntryu_ prefix and a 64-character lowercase hexadecimal body.
@@ -86,40 +78,22 @@ const SECRET_RULES = [
   // Docker Hub PATs/OATs have long mixed-case bodies, unlike snake_case or kebab-case names.
   // Do not cap the body length: an unusually long credential should be redacted too.
   ['Docker Hub access token', /(?<![A-Za-z0-9_])dckr_(?:pat|oat)_(?=[A-Za-z0-9-]*[A-Z])[A-Za-z0-9-]{27,}(?![A-Za-z0-9_-])/g],
-  // Pinecone project credentials contain pcsk_, a 5/6-character label, and 63 characters of secret material.
-  ['Pinecone API key', /(?<![A-Za-z0-9_])pcsk_[A-Za-z0-9]{5,6}_[A-Za-z0-9]{63}(?![A-Za-z0-9_-])/g],
   // Supabase keys have a 22-character random part and 8-character checksum.
   // At least one uppercase letter avoids matching ordinary snake_case names.
-  // PlanetScale API tokens, OAuth tokens, and passwords have distinct pscale_ type prefixes.
-  ['PlanetScale credential', /(?<![A-Za-z0-9_.=-])pscale_(?:tkn|oauth|pw)_[A-Za-z0-9_.=-]{32,64}(?![A-Za-z0-9_.=-])/g],
   ['Supabase secret key', /(?<![A-Za-z0-9_])sb_secret_(?=[A-Za-z0-9_-]{0,30}[A-Z])[A-Za-z0-9_-]{22}_[A-Za-z0-9_-]{8}(?![A-Za-z0-9_-])/g],
-  // Scoped Supabase management PATs begin with sbp_fc; length floor is a detection heuristic.
-  ['Supabase scoped PAT', /(?<![A-Za-z0-9_-])sbp_fc[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-])/g],
-  // Trigger.dev environment keys include tr_prod_/tr_stg_/tr_preview_ and newer _sk_ variants; distinguish secret keys from brief identifiers.
-  ['Trigger.dev secret key', /(?<![A-Za-z0-9_])tr_(?:prod|stg|preview)(?:_sk)?_[A-Za-z0-9_-]{24,128}(?![A-Za-z0-9_-])/g],
   // Vercel's five credential types have distinct prefixes; the opaque payload
   // bound is a detection heuristic, not a fixed-format token validator.
   // Heroku's v2 keys contain the HRKU-AA marker and a 58-character token body.
   ['Heroku API key v2', /(?<![A-Za-z0-9_-])HRKU-AA[A-Za-z0-9_-]{58}(?![A-Za-z0-9_-])/g],
   ['Vercel API credential', /(?<![A-Za-z0-9_-])vc[piark]_[A-Za-z0-9]{40,80}(?![A-Za-z0-9_-])/g],
-  // Netlify's five token classes use nf[p,c,o,u,b] and a 40-character envelope.
-  ['Netlify authentication token', /(?<![A-Za-z0-9_-])nf[pcoub]_[A-Za-z0-9_]{36}(?![A-Za-z0-9_-])/g],
-  // Grafana Cloud API tokens use glc_ followed by a bounded base64-style payload.
-  ['Grafana Cloud API token', /(?<![A-Za-z0-9_])glc_[A-Za-z0-9+\/]{32,400}={0,3}(?![A-Za-z0-9_+\/=])/g],
   ['Grafana service account token', /(?<![A-Za-z0-9_-])glsa_[A-Za-z0-9]{32}_[A-Fa-f0-9]{8}(?![A-Za-z0-9_-])/g],
   // Tailscale API, auth, OAuth client, SCIM and webhook keys use typed,
   // two-component tskey-* values; require uppercase in the second segment
   // to avoid lowercase kebab-case names, and exclude adjacent identifier characters.
   ['Tailscale key', /(?<=^|[^A-Za-z0-9_-])tskey-(?:api|auth|client|scim|webhook)-[A-Za-z0-9]{8,}-(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{12,}(?=[^A-Za-z0-9_-]|$)/g],
   // Pulumi Cloud credentials use pul- followed by a lowercase hexadecimal body.
-  // Prefect Cloud personal API keys use a pnu_ prefix and 36-character body.
-  ['Prefect Cloud API key', /(?<![A-Za-z0-9_])pnu_[A-Za-z0-9]{36}(?![A-Za-z0-9_-])/g],
   ['Pulumi Cloud access token', /(?<![A-Za-z0-9_-])pul-[0-9a-f]{40}(?![A-Za-z0-9_-])/g],
-  // Perplexity API keys have a pplx- prefix and 48-character opaque body.
-  ['Perplexity API key', /(?<![A-Za-z0-9_-])pplx-[A-Za-z0-9]{48}(?![A-Za-z0-9_-])/g],
   ['Replicate token', /\br8_[A-Za-z0-9]{30,}\b/g],
-  // Fly.io scoped macaroons use the fm2_ prefix and may carry long base64 payloads.
-  ['Fly.io macaroon token', /(?<![A-Za-z0-9_-])fm2_[A-Za-z0-9+/=_-]{40,}(?![A-Za-z0-9+/=_-])/g],
   ['Discord bot token', /(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{23,28}\.[A-Za-z0-9_-]{6,7}\.[A-Za-z0-9_-]{27,38}(?=[^A-Za-z0-9_-]|$)/g, isDiscordBotToken],
   // The webhook URL itself grants unauthenticated posting access.
   ['Discord webhook URL', /\bhttps:\/\/(?:discord|discordapp)\.com\/api(?:\/v\d{1,2})?\/webhooks\/\d{17,20}\/[A-Za-z0-9_-]{30,128}(?![A-Za-z0-9_-])/g],
@@ -130,8 +104,6 @@ const SECRET_RULES = [
   ['Bitbucket API token', /(?<![A-Za-z0-9_-])ATATT3xFfGF0[A-Za-z0-9_-]{171}=[0-9A-F]{8}(?![A-Za-z0-9_=-])/g],
   // JFrog's legacy API keys and replacement reference tokens have fixed prefixes and lengths.
   ['JFrog Artifactory credential', /(?<![A-Za-z0-9_.-])(?:AKCp[A-Za-z0-9]{69}|cmVmd[A-Za-z0-9]{59})(?![A-Za-z0-9_.-])/g],
-  // GitLab OAuth application secrets use the gloas- prefix and fixed token body.
-  ['GitLab OAuth app secret', /(?<![A-Za-z0-9_.-])gloas-[A-Za-z0-9_-]{64}(?![A-Za-z0-9_.-])/g],
   ['GitLab token', /\bglpat-[A-Za-z0-9_-]{20,}/g],
   // GitLab CI job tokens grant scoped access while a pipeline runs.
   // Handle both legacy opaque tokens and the newer three-segment JWT form;
@@ -140,25 +112,24 @@ const SECRET_RULES = [
   ['GitLab CI job token', /(?<![A-Za-z0-9_-])(?:[A-Za-z0-9][A-Za-z0-9_-]{1,31}-)?glcbt-(?=[A-Za-z0-9_.-]*[A-Z])(?:[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|[A-Za-z0-9_-]{20,128})(?![A-Za-z0-9_.-])/g],
   // Legacy GitLab runner registration credentials use the distinctive GR1348941 prefix.
   ['GitLab legacy runner registration token', /(?<![A-Za-z0-9_-])GR1348941[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])/g],
-  // CircleCI's typed personal/project tokens contain a base58 UUID and a
-  // 40-character hexadecimal credential. Require complete token boundaries.
-  ['CircleCI API token', /(?<![A-Za-z0-9_-])CCIP(?:AT|RJ)_[1-9A-HJ-NP-Za-km-z]{20,30}_[0-9a-fA-F]{40}(?![A-Za-z0-9_-])/g],
-  // GitLab agent-for-Kubernetes authentication tokens carry a fixed glagent- prefix.
-  ['GitLab Kubernetes agent token', /(?<![A-Za-z0-9_.-])glagent-[A-Za-z0-9_-]{50}(?![A-Za-z0-9_.-])/g],
-  // GitLab feed tokens grant access to user activity feeds; the provider uses a fixed prefix.
-  ['GitLab feed token', /(?<![A-Za-z0-9_-])glft-[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])/g],
-  // GitLab incoming mail tokens can create issues and merge requests as the token owner.
-  ['GitLab incoming mail token', /(?<![A-Za-z0-9_-])glimt-[A-Za-z0-9_-]{25}(?![A-Za-z0-9_-])/g],
-  // GitLab feature-flag client tokens provide access to project feature configuration.
-  ['GitLab feature flag client token', /(?<![A-Za-z0-9_-])glffct-[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])/g],
-  // GitLab 18.2+ workspace credentials use glwt-; length bounds are a conservative detection heuristic.
-  ['GitLab workspace token', /(?<![A-Za-z0-9_-])glwt-[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_-])/g],
   ['GitLab runner authentication token', /(?<![A-Za-z0-9_-])(?:glrt|glrtr)-[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_-])/g],
   // GitLab pipeline trigger tokens use the distinct glptt- prefix. Require
   // a mixed-case opaque payload to avoid masking identifiers from docs.
-  // GitLab SCIM API tokens use a distinctive glsoat- prefix.
-  ['GitLab SCIM token', /(?<![A-Za-z0-9_.-])glsoat-[A-Za-z0-9_-]{20}(?![A-Za-z0-9_.-])/g],
   ['GitLab pipeline trigger token', /(?<![A-Za-z0-9_-])glptt-(?=[A-Za-z0-9_-]{0,127}[A-Z])[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_-])/g],
+  // GitLab OAuth application secrets use the gloas- prefix and fixed token body.
+  ['GitLab OAuth app secret', /(?<![A-Za-z0-9_.-])gloas-(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{64}(?![A-Za-z0-9_.-])/g],
+  // GitLab agent-for-Kubernetes authentication tokens carry a fixed glagent- prefix.
+  ['GitLab Kubernetes agent token', /(?<![A-Za-z0-9_.-])glagent-(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{50}(?![A-Za-z0-9_.-])/g],
+  // GitLab SCIM API tokens use a distinctive glsoat- prefix.
+  ['GitLab SCIM token', /(?<![A-Za-z0-9_.-])glsoat-(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20}(?![A-Za-z0-9_.-])/g],
+  // GitLab feed tokens grant access to user activity feeds; the provider uses a fixed prefix.
+  ['GitLab feed token', /(?<![A-Za-z0-9_-])glft-(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])/g],
+  // GitLab incoming mail tokens can create issues and merge requests as the token owner.
+  ['GitLab incoming mail token', /(?<![A-Za-z0-9_-])glimt-(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{25}(?![A-Za-z0-9_-])/g],
+  // GitLab feature-flag client tokens provide access to project feature configuration.
+  ['GitLab feature flag client token', /(?<![A-Za-z0-9_-])glffct-(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])/g],
+  // GitLab 18.2+ workspace credentials use glwt-; length bounds are a conservative detection heuristic.
+  ['GitLab workspace token', /(?<![A-Za-z0-9_-])glwt-(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20,128}(?![A-Za-z0-9_-])/g],
   // GitLab deploy tokens have a distinct prefix. Requiring uppercase is a
   // heuristic to avoid lowercase identifiers, not a guarantee of token format.
   ['GitLab deploy token', /(?<=^|[^A-Za-z0-9_-])gldt-(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20,128}(?=[^A-Za-z0-9_-]|$)/g],
@@ -171,22 +142,8 @@ const SECRET_RULES = [
   ['Cloudflare API credential', /(?<![A-Za-z0-9_-])(?:cfk|cfut|cfat)_[A-Za-z0-9]{40}[0-9a-fA-F]{8}(?![A-Za-z0-9_-])/g],
   // ReadMe API tokens use rdme_ followed by 70 lowercase alphanumeric characters.
   ['ReadMe API token', /(?<![A-Za-z0-9_])rdme_[a-z0-9]{70}(?![A-Za-z0-9_])/g],
-  // Figma PATs commonly use a figd_ prefix. Figma does not publish a
-  // guaranteed body format, so the length bound is a redaction heuristic.
-  ['Figma personal access token', /(?<![A-Za-z0-9_-])figd_[A-Za-z0-9_-]{40,200}(?![A-Za-z0-9_-])/g],
-  // Wrangler login OAuth credentials use cfoat_, not the cfk_/cfut_/cfat_
-  // API-key shapes. Cloudflare does not publish a fixed payload length;
-  // a conservative minimum and full identifier boundaries limit false hits.
-  ['Cloudflare Wrangler OAuth token', /(?<![A-Za-z0-9_-])cfoat_[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-])/g],
-
   ['Linear API key', /(?<![A-Za-z0-9_])lin_api_[A-Za-z0-9]{40}(?![A-Za-z0-9_])/g],
-  // New Relic User API keys are NRAK-prefixed; the 27-character body is bounded.
-  ['New Relic user API key', /(?<![A-Za-z0-9_-])NRAK-[A-Za-z0-9]{27}(?![A-Za-z0-9_-])/g],
-  // Octopus Deploy API keys use the API- prefix and 26 uppercase letters or digits.
-  ['Octopus Deploy API key', /(?<![A-Za-z0-9_-])API-[A-Z0-9]{26}(?![A-Za-z0-9_-])/g],
   ['DigitalOcean token', /(?<![A-Za-z0-9_])(?:dop|doo|dor)_v1_[0-9a-f]{64}(?![A-Za-z0-9_])/g],
-  // Dropbox short-lived tokens have sl. or sl.u. prefixes; size is opaque and unbounded.
-  ['Dropbox OAuth access token', /(?<![A-Za-z0-9_.-])sl\.(?:u\.)?[A-Za-z0-9_-]{50,}(?![A-Za-z0-9_-])/g],
   // Doppler publishes strict formats for its CLI, personal, service, service
   // account, identity, SCIM and audit tokens; service tokens may include an
   // environment segment. Require full tokens, never match a token prefix.
@@ -208,7 +165,6 @@ const SECRET_RULES = [
   ['Telegram bot token', /(?<!\d)\d{8,16}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g, isTelegramBotToken],
   // OpenShift authentication bearer tokens have the distinctive sha256~ prefix.
   ['OpenShift user token', /(?<![A-Za-z0-9_-])sha256~[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g],
-  ['Telegram bot token', /(?<!\d)\d{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g],
   // SigV4 presigned URLs grant time-limited object access. Their hex-only
   // signatures may evade entropy-based rules, so mask the precise query value.
   ['AWS presigned URL signature', /(?<=X-Amz-Signature=)[a-f0-9]{64}(?![A-Za-z0-9_%])/gi],
@@ -228,7 +184,7 @@ const SECRET_RULES = [
   ['Google OAuth client secret', /(?<![A-Za-z0-9_-])GOCSPX-[A-Za-z0-9_-]{28}(?![A-Za-z0-9_-])/g],
   // Azure Storage SAS query signatures authorize temporary resource access.
   // Match the storage endpoint and replace only the signature, preserving URL context.
-  ['Azure Storage SAS signature', /(?<![A-Za-z0-9_.-])(https:\/\/[a-z0-9-]+\.(?:blob|dfs|file|queue|table)\.core\.windows\.net\/[^\s?#]*\?(?:[^\s#&]*&)*sig=)([A-Za-z0-9+/%=]{40,128})(?![A-Za-z0-9+/%=])/gi],
+  ['Azure Storage SAS signature', /(?<![A-Za-z0-9_.-])(https:\/\/[a-z0-9-]+\.(?:blob|dfs|file|queue|table)\.core\.windows\.net\/[^\s?#]{0,1024}\?(?:[^\s#&]{0,512}&){0,30}sig=)([A-Za-z0-9+/%=]{40,128})(?![A-Za-z0-9+/%=])/gi],
   ['Azure Storage account key', /(?<![A-Za-z0-9_])(AccountKey[ \t]*=[ \t]*)[A-Za-z0-9+/]{86}==(?=[^A-Za-z0-9+/=]|$)/gi],
   // Inngest signing keys authenticate server requests; require a complete 64-hex signing value instead of matching a prefix.
   ['Inngest signing key', /(?<![A-Za-z0-9_-])signkey-(?:prod|test|dev)-[a-fA-F0-9]{64}(?![A-Za-z0-9_-])/g],
@@ -252,12 +208,7 @@ const SECRET_RULES = [
   ['Hugging Face token', /\bhf_[A-Za-z0-9]{30,}/g],
   // RubyGems API credentials carry a rubygems_ prefix followed by 48 hex characters. Require the complete token to avoid matching unrelated RubyGems mentions.
   ['RubyGems API key', /(?<![A-Za-z0-9_])rubygems_[a-fA-F0-9]{48}(?![A-Za-z0-9_])/g],
-  // Clojars deploy tokens contain 30 random bytes as lowercase hex after CLOJARS_.
-  ['Clojars deploy token', /(?<![A-Za-z0-9_.-])CLOJARS_[0-9a-f]{60}(?![A-Za-z0-9_.-])/g],
   ['npm token', /\bnpm_[A-Za-z0-9]{36}\b/g],
-  // Airtable personal access tokens contain a 17-character ID (pat + 14)
-  // and a separate 64-character secret; redact both components together.
-  ['Airtable personal access token', /(?<![A-Za-z0-9_-])pat[A-Za-z0-9]{14}\.[A-Za-z0-9_-]{64}(?![A-Za-z0-9_-])/g],
   // Use the scanner-observed token shape, not a broad prefix that eats identifiers.
   ['Notion integration token', /(?<![A-Za-z0-9_-])ntn_[0-9]{11}[A-Za-z0-9]{35}(?![A-Za-z0-9_-])/g],
   // LangSmith personal access tokens and service keys have distinct prefixes.
@@ -266,26 +217,73 @@ const SECRET_RULES = [
   ['LangSmith API key', /(?<![A-Za-z0-9_-])lsv2_(?:pt|sk)_(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{24,256}(?![A-Za-z0-9_-])/g],
   // Earlier Notion integration keys used a distinct secret_ prefix with 43 alphanumerics.
   ['Notion integration token', /(?<![A-Za-z0-9_-])secret_[A-Za-z0-9]{43}(?![A-Za-z0-9_-])/g],
+  // Figma PATs commonly use a figd_ prefix. Figma does not publish a
+  // guaranteed body format, so the length bound is a redaction heuristic.
+  ['Figma personal access token', /(?<![A-Za-z0-9_-])figd_(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{40,200}(?![A-Za-z0-9_-])/g],
+  // Wrangler login OAuth credentials use cfoat_, not the cfk_/cfut_/cfat_
+  // API-key shapes. Cloudflare does not publish a fixed payload length;
+  // a conservative minimum and full identifier boundaries limit false hits.
+  ['Cloudflare Wrangler OAuth token', /(?<![A-Za-z0-9_-])cfoat_(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-])/g],
+  // CircleCI's typed personal/project tokens contain a base58 UUID and a
+  // 40-character hexadecimal credential. Require complete token boundaries.
+  ['CircleCI API token', /(?<![A-Za-z0-9_-])CCIP(?:AT|RJ)_[1-9A-HJ-NP-Za-km-z]{20,30}_[0-9a-fA-F]{40}(?![A-Za-z0-9_-])/g],
+  // Scoped Supabase management PATs begin with sbp_fc; length floor is a detection heuristic.
+  ['Supabase scoped PAT', /(?<![A-Za-z0-9_-])sbp_fc(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-])/g],
+  // New Relic User API keys are NRAK-prefixed; the 27-character body is bounded.
+  ['New Relic user API key', /(?<![A-Za-z0-9_-])NRAK-(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{27}(?![A-Za-z0-9_-])/g],
+  // Netlify's five token classes use nf[p,c,o,u,b] and a 40-character envelope.
+  ['Netlify authentication token', /(?<![A-Za-z0-9_-])nf[pcoub]_(?=[A-Za-z0-9_]*[A-Z])[A-Za-z0-9_]{36}(?![A-Za-z0-9_-])/g],
+  // Dropbox short-lived tokens have sl. or sl.u. prefixes; size is opaque and unbounded.
+  ['Dropbox OAuth access token', /(?<![A-Za-z0-9_.-])sl\.(?:u\.)?(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{50,}(?![A-Za-z0-9_-])/g],
+  // Fly.io scoped macaroons use the fm2_ prefix and may carry long base64 payloads.
+  ['Fly.io macaroon token', /(?<![A-Za-z0-9_-])fm2_(?=[A-Za-z0-9+/=_-]{0,200}[A-Z])[A-Za-z0-9+/=_-]{40,}(?![A-Za-z0-9+/=_-])/g],
+  // Airtable personal access tokens contain a 17-character ID (pat + 14)
+  // and a separate 64-character secret; redact both components together.
+  ['Airtable personal access token', /(?<![A-Za-z0-9_-])pat[A-Za-z0-9]{14}\.(?:[a-f0-9]{64}|(?=[A-Za-z0-9_-]{0,63}[A-Z])[A-Za-z0-9_-]{64})(?![A-Za-z0-9_-])/g],
+  // Trigger.dev environment keys include tr_prod_/tr_stg_/tr_preview_ and newer _sk_ variants; distinguish secret keys from brief identifiers.
+  ['Trigger.dev secret key', /(?<![A-Za-z0-9_])tr_(?:prod|stg|preview)(?:_sk)?_(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{24,128}(?![A-Za-z0-9_-])/g],
+  // Pinecone project credentials contain pcsk_, a 5/6-character label, and 63 characters of secret material.
+  ['Pinecone API key', /(?<![A-Za-z0-9_])pcsk_[A-Za-z0-9]{5,6}_(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{63}(?![A-Za-z0-9_-])/g],
+  // Perplexity API keys have a pplx- prefix and 48-character opaque body.
+  ['Perplexity API key', /(?<![A-Za-z0-9_-])pplx-(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{48}(?![A-Za-z0-9_-])/g],
+  // Prefect Cloud personal API keys use a pnu_ prefix and 36-character body.
+  ['Prefect Cloud API key', /(?<![A-Za-z0-9_])pnu_(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{36}(?![A-Za-z0-9_-])/g],
+  // PlanetScale API tokens, OAuth tokens, and passwords have distinct pscale_ type prefixes.
+  ['PlanetScale credential', /(?<![A-Za-z0-9_.=-])pscale_(?:tkn|oauth|pw)_(?=[A-Za-z0-9_.=-]*[A-Z])[A-Za-z0-9_.=-]{32,64}(?![A-Za-z0-9_.=-])/g],
+  // Grafana Cloud API tokens use glc_ followed by a bounded base64-style payload.
+  ['Grafana Cloud API token', /(?<![A-Za-z0-9_])glc_(?=[A-Za-z0-9+\/]{0,399}[A-Z])[A-Za-z0-9+\/]{32,400}={0,3}(?![A-Za-z0-9_+\/=])/g],
+  // Twilio API keys are marked with SK followed by 32 hexadecimal characters.
+  ['Twilio API key', /(?<![A-Za-z0-9_])SK[0-9a-fA-F]{32}(?![A-Za-z0-9_])/g],
+  // Octopus Deploy API keys use the API- prefix and 26 uppercase letters or digits.
+  ['Octopus Deploy API key', /(?<![A-Za-z0-9_-])API-(?=[A-Z0-9]*[0-9])[A-Z0-9]{26}(?![A-Za-z0-9_-])/g],
+  // Clojars deploy tokens contain 30 random bytes as lowercase hex after CLOJARS_.
+  ['Clojars deploy token', /(?<![A-Za-z0-9_.-])CLOJARS_[0-9a-f]{60}(?![A-Za-z0-9_.-])/g],
+  // Mailchimp API keys append an -us data-centre suffix to 32 hex characters.
+  ['Mailchimp API key', /(?<![A-Za-z0-9_-])[0-9a-fA-F]{32}-us[0-9]{1,2}(?![A-Za-z0-9_-])/g],
+  // Mailgun private API keys use a key- prefix followed by 32 hexadecimal characters.
+  ['Mailgun private API key', /(?<![A-Za-z0-9_-])key-[0-9a-fA-F]{32}(?![A-Za-z0-9_-])/g],
+  // Only complete 64-character Honeycomb ingest credentials; short hcaik_ IDs are public.
+  ['Honeycomb ingest API key', /(?<![A-Za-z0-9_-])hc[a-z]i[ck]_[a-z0-9]{58}(?![A-Za-z0-9_-])/g],
   // PyPI macaroons use pypi- followed by at least 85 base64url characters.
   ['PyPI token', /(?<![A-Za-z0-9_-])pypi-[A-Za-z0-9_-]{85,}(?![A-Za-z0-9_-])/g],
   // Cookie and Set-Cookie headers can carry session credentials that are too
   // short or low-entropy for a generic token detector. Preserve the header name.
   ['HTTP cookie header', /^([ \t]*(?:Cookie|Set-Cookie)[ \t]*:[ \t]*)(?=[^=;\r\n \t]+=[^\r\n]+)[^\r\n]+/gmi],
-  // GitLab session cookie assignments are bearer credentials even outside Cookie headers.
-  ['GitLab session cookie', /(?<![A-Za-z0-9_-])_gitlab_session=[A-Za-z0-9_%+./~=-]{20,4096}(?![A-Za-z0-9_%+./~=-])/g],
   // Quoted Cookie headers in shell commands also carry bearer credentials.
   ['HTTP cookie header', /(?<=["'])((?:Cookie|Set-Cookie)[ \t]*:[ \t]*)(?=[^=; \r\n"']+=[^ \r\n"']+)[^"'\r\n]+/gmi],
+  // GitLab session cookie assignments are bearer credentials even outside Cookie headers.
+  ['GitLab session cookie', /(?<![A-Za-z0-9_-])_gitlab_session=[A-Za-z0-9_%+./~=-]{20,4096}(?![A-Za-z0-9_%+./~=-])/g],
   ['JWT', /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g],
   // Redact the value, not the closing quote; the normal password replacement
   // then preserves both delimiters even for spaces and escaped quotes.
-  ['password', /(?<![A-Za-z0-9])((?:password|passwd|pwd|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)["']?\s*[:=]\s*(["'`]))(?!\[secret removed\]\2)(?:\\.|(?!\2)[^\\\r\n]){6,}(?=\2)/gi],
+  ['password', /(?<![A-Za-z0-9])((?:password|passwd|pwd|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|access[_-]?token|auth[_-]?token|session[_-]?token|client[_-]?secret)["']?\s*[:=]\s*(["'`]))(?!\[secret removed\]\2)(?:\\.|(?!\2)[^\\\r\n]){6,}(?=\2)/gi],
   // Bounded URI scheme avoids catastrophic backtracking on hyphen-heavy input while keeping credential length unbounded.
-  ['connection string password', /\b([a-z][a-z0-9+.-]{0,63}:\/\/[^\s:/@]+:)([^\s@/]{3,})(@)/gi],
+  ['connection string password', /\b([a-z][a-z0-9+.-]{0,63}:\/\/[^\s:/@]+:)([^\s@/]{1,})(@)/gi],
   // A complete Authorization header is sensitive even when the Basic/Bearer/Token value is short.
   // Run after provider patterns to avoid double-reporting recognized tokens.
   ['authorization token', /\b(Authorization[ \t]*:[ \t]*(?:Bearer|Token|Basic|ApiKey)[ \t]+)([A-Za-z0-9._~+/=-]+)(?![A-Za-z0-9._~+/=-])/gi],
   // Also inside names like DB_PASSWORD or OPENAI_API_KEY (an underscore is no word boundary).
-  ['password', /(?<![A-Za-z0-9])((?:password|passwd|pwd|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)["']?\s*[:=]\s*["']?)((?!\[)(?:\\.|[^\s"'`,;\\]){6,})/gi],
+  ['password', /(?<![A-Za-z0-9])((?:password|passwd|pwd|secret[_-]?access[_-]?key|secret[_-]?key|secret|api[_-]?key|access[_-]?token|auth[_-]?token|session[_-]?token|client[_-]?secret)["']?\s*[:=]\s*["']?)((?!\[)(?:\\.|[^\s"'`,;\\]){6,})/gi],
 ];
 
 // Terminal escape sequences can hide or overwrite text in CLI readers and logs.
@@ -340,6 +338,8 @@ function redaction(kind, m) {
   if (kind === 'connection string password') return `${m[1]}[secret removed]${m[3]}`;
   if (kind === 'authorization token') return `${m[1]}[authorization token removed]`;
   if (kind === 'HTTP cookie header') return `${m[1]}[cookie value removed]`;
+  if (kind === 'HTTP API credential') return `${m[1]}[API credential removed]`;
+  if (kind === 'Azure Storage SAS signature') return `${m[1]}[Azure Storage SAS signature removed]`;
   if (kind === 'Azure Storage account key') return `${m[1]}[Azure Storage account key removed]`;
   return `[${kind} removed]`;
 }
@@ -435,14 +435,6 @@ function inspect(input) {
       if (valid && !valid(m[0])) return m[0];
       secrets.push(kind);
       return redaction(kind, m);
-      // Keep the key name or URL around a password, replace only the secret itself.
-      if (kind === 'password') return `${m[1]}[secret removed]`;
-      if (kind === 'connection string password') return `${m[1]}[secret removed]${m[3]}`;
-      if (kind === 'HTTP API credential') return `${m[1]}[API credential removed]`;
-      if (kind === 'authorization token') return `${m[1]}[authorization token removed]`;
-      if (kind === 'Azure Storage account key') return `${m[1]}[Azure Storage account key removed]`;
-      if (kind === 'Azure Storage SAS signature') return `${m[1]}[Azure Storage SAS signature removed]`;
-      return `[${kind} removed]`;
     });
   }
   text = redactDisguised(text, secrets);
