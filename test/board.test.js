@@ -963,7 +963,6 @@ test('HTTP: linking a folder already shared by another workspace is a conflict',
   const dir = tmpDir('ah-link-taken-');
   const other = new Store({ dataDir: s.dataDir, workspace: 'other' });
   other.setSettings({ workboardDir: dir });
-  fs.writeFileSync(path.join(dir, wb.BOARD), 'the board of the other workspace\n');
   const { server, url } = await start({ store: s });
   try {
     const res = await fetch(`${url}api/workboard`, {
@@ -975,7 +974,7 @@ test('HTTP: linking a folder already shared by another workspace is a conflict',
     assert.match((await res.json()).error, /already shared by workspace "other"/);
     assert.notEqual(s.getSettings().workboardDir, dir);
     assert.equal(other.getSettings().workboardDir, dir);
-    assert.equal(fs.readFileSync(path.join(dir, wb.BOARD), 'utf8'), 'the board of the other workspace\n', 'its board is not rewritten');
+    assert.match(fs.readFileSync(path.join(dir, wb.BOARD), 'utf8'), /^# Workboard — other\n/, 'the folder still shows the board of its owner');
     // Sharing the folder again from the workspace that owns it still works.
     const again = await fetch(`${url}api/workboard?workspace=other`, {
       method: 'POST',
