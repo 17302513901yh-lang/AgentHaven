@@ -49,7 +49,7 @@ const EXTRA = [
   { name: 'landing_queue', description: 'The landing queue: what waits to land (in order), what landed, conflicted or failed and why (a page of history, newest first), the last run, and how far the landing branch is ahead of the target.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: landing.LIMITS.page, description: 'History rows (default 20)' }, offset: { type: 'integer', minimum: 0 } } },
     run: (s, a) => landing.status(s, { limit: a.limit, offset: a.offset }) },
-  { name: 'landing_forecast', description: 'Before you merge or submit: which branches in flight will collide and who should land first. Trial-merges every pair (uncommitted edits included) and compares the functions and classes each changes: conflict, breaks (one uses a symbol the other removed or renamed), signature, same-symbol or same-file, with a landing order.',
+  { name: 'landing_forecast', description: 'Before you merge or submit: which branches in flight will collide and who should land first. Trial-merges every pair (uncommitted edits included) and compares the functions and classes each changes: conflict, breaks (one uses a symbol the other removed or renamed), dependency (removed root package versus added import), signature, same-symbol or same-file, with a landing order.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 2, maximum: landing.LIMITS.forecast, description: 'Branches to compare, most recently active first (default 20)' } } },
     run: (s, a) => landing.forecast(s, { limit: a.limit }) },
 ];

@@ -853,3 +853,24 @@ test('landing MCP: land_task and run_landing take a requestId like every write t
   assert.deepEqual(call('run_landing', { wait: true, requestId: 'r-1' }).id, run.id, 'no second run');
   assert.equal(landing.status(s).lastRun.id, run.id);
 });
+
+test('forecast: root package removal versus new imports across separate files', () => {
+  const { s, repo } = setup();
+  write(repo, 'package.json', JSON.stringify({ dependencies: { '@team/parser': 'private-value', kept: '1', legacy: '1' } }));
+  commitAll(repo, 'declare packages');
+  const removal = work(s, 'one', 'remove deps', ['package.json'], d =>
+    write(d, 'package.json', JSON.stringify({ devDependencies: { kept: '1' } })));
+  const consumer = work(s, 'two', 'use parser', ['consumer.ts'], d =>
+    write(d, 'consumer.ts', "import { parse } from '@team/parser/foo';\nrequire('legacy');\nimport 'kept';\n"));
+  work(s, 'three', 'other imports', ['other.js'], d =>
+    write(d, 'other.js', "// require('legacy')\nimport('legacy-more');\nrequire('./legacy');\nimport 'kept';\n"));
+  const f = landing.forecast(s);
+  assert.equal(f.pairs.length, 1);
+  const pair = f.pairs[0];
+  assert.deepEqual(pair.kinds, ['dependency']);
+  assert.equal(pair.risk, 'medium');
+  assert.equal(pair.first.id, removal.id);
+  assert.deepEqual(pair.dependencies.map(d => d.name).sort(), ['@team/parser', 'legacy']);
+  assert.ok(pair.dependencies.every(d => d.usedBy === consumer.id && d.file === 'consumer.ts'));
+  assert.ok(!JSON.stringify(f).includes('private-value'));
+});

@@ -816,6 +816,32 @@ function withUntracked(repo, dir, snapshot, head, files) {
   } finally { fs.rmSync(index, { force: true }); }
 }
 
+// Treat manifests as data. Never load a package or report a dependency value.
+function packages(text) {
+  if (!text) return null;
+  let manifest;
+  try { manifest = JSON.parse(text); } catch { return null; }
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) return null;
+  const names = new Set();
+  for (const section of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+    if (!Object.hasOwn(manifest, section)) continue;
+    const entries = manifest[section];
+    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return null;
+    for (const name of Object.keys(entries)) names.add(name);
+  }
+  return names;
+}
+
+function addedImports(lines, file, imports) {
+  for (const line of lines) {
+    if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) continue;
+    // Diff lines are capped at 400 characters. Only static string literals.
+    for (const m of line.matchAll(/(?:\b(?:import|require)\s*\(\s*|\b(?:from|import)\s+)['"]((?:@[\w.-]+\/)?[\w-][\w.-]*)(?:\/[^'"]*)?['"]/g)) {
+      if (!imports.has(m[1])) imports.set(m[1], file);
+    }
+  }
+}
+
 // One branch in flight: what it changed, down to the symbols.
 function profile(repo, task, tip) {
   const wt = task.worktree;
@@ -837,7 +863,9 @@ function profile(repo, task, tip) {
   }
   const base = run(repo, repo.path, ['merge-base', tip, head]).out.trim() || tip;
   const diff = diffOf(repo, base, snapshot);
-  const changed = {};
+  const changed = Object.create(null);
+  const imports = new Map();
+  const dropped = new Set();
   let lines = 0;
   const removed = new Map(); // name -> file
   const signatures = new Map();
@@ -849,6 +877,12 @@ function profile(repo, task, tip) {
     const entry = { symbols: [] };
     changed[file] = entry;
     for (const id of symbols.identifiers(f.added.join('\n'))) idents.add(id);
+    if (/\.[cm]?[jt]sx?$/.test(file)) addedImports(f.added, file, imports);
+    if (file === 'package.json') {
+      const before = packages(show(repo, base, file));
+      const after = f.deleted ? new Set() : packages(show(repo, snapshot, file));
+      if (before && after) for (const name of before) if (!after.has(name)) dropped.add(name);
+    }
     if (!symbols.known(file) || (outlined += 1) > LIMITS.outlines) continue;
     const before = symbols.scan(show(repo, base, file) || '', file);
     const afterText = f.deleted ? '' : show(repo, snapshot, file);
@@ -865,7 +899,7 @@ function profile(repo, task, tip) {
   }
   for (const name of declared) removed.delete(name); // moved to another file, not removed
   for (const f of untracked) if (!changed[f]) changed[f] = { symbols: [], untracked: true }; // too large to read: by name only
-  return { task, branch: wt.branch, head, snapshot, base, dirty, changed, lines, removed, signatures, idents, partial: diff.partial,
+  return { task, branch: wt.branch, head, snapshot, base, dirty, changed, lines, imports, dropped, removed, signatures, idents, partial: diff.partial,
     behind: Number(run(repo, repo.path, ['rev-list', '--count', `${head}..${tip}`]).out.trim()) || 0 };
 }
 
@@ -897,7 +931,7 @@ function mergeTrier(repo) {
 }
 
 const RANK = { done: 0, review: 1, doing: 2, blocked: 3, todo: 4 };
-const RISK = { conflict: 'high', breaks: 'high', signature: 'medium', 'same-symbol': 'medium', 'same-file': 'low' };
+const RISK = { dependency: 'medium', conflict: 'high', breaks: 'high', signature: 'medium', 'same-symbol': 'medium', 'same-file': 'low' };
 
 // Which branches in flight will collide, how, and who should land first.
 function forecast(store, { limit, engine } = {}) {
@@ -959,16 +993,25 @@ function forecast(store, { limit, engine } = {}) {
         const sigs = [...uses(a, b, a.signatures), ...uses(b, a, b.signatures)];
         if (breaks.length) { kinds.push('breaks'); pair.breaks = breaks.slice(0, LIMITS.names); }
         if (sigs.length) { kinds.push('signature'); pair.signatures = sigs.slice(0, LIMITS.names); }
+        const dependencies = [];
+        for (const [changer, user] of [[a, b], [b, a]]) {
+          for (const name of changer.dropped) {
+            if (dependencies.length >= LIMITS.names) break;
+            if (user.imports.has(name)) dependencies.push({ name, file: user.imports.get(name),
+              changedBy: idOf(changer), usedBy: idOf(user) });
+          }
+        }
+        if (dependencies.length) { kinds.push('dependency'); pair.dependencies = dependencies; }
         if (!kinds.length) continue;
-        const order = ['conflict', 'breaks', 'signature', 'same-symbol', 'same-file'];
+        const order = ['conflict', 'breaks', 'dependency', 'signature', 'same-symbol', 'same-file'];
         pair.kind = order.find((k) => kinds.includes(k));
         pair.kinds = order.filter((k) => kinds.includes(k));
         pair.risk = RISK[pair.kind];
         // Who goes first.
-        const changers = new Set([...breaks, ...sigs].map((x) => x.changedBy));
+        const changers = new Set([...breaks, ...sigs, ...dependencies].map((x) => x.changedBy));
         let first;
         let why;
-        if (b.task.dependsOn.includes(a.task.id) || a.task.dependsOn.includes(b.task.id)) { first = b.task.dependsOn.includes(a.task.id) ? a : b; why = 'the other task depends on it'; } else if (changers.size === 1) { first = changers.has(idOf(a)) ? a : b; why = `it changes ${[...breaks, ...sigs][0].symbol}, which the other one uses: the user adapts to the new shape once`; } else if (RANK[a.task.status] !== RANK[b.task.status]) { first = RANK[a.task.status] < RANK[b.task.status] ? a : b; why = `it is further along (${first.task.status})`; } else if (a.lines !== b.lines) { first = a.lines < b.lines ? a : b; why = 'it is the smaller change: the larger one merges the result once'; } else if (a.task.priority !== b.task.priority) { first = a.task.priority < b.task.priority ? a : b; why = 'it has the higher priority'; } else { first = a.task.id < b.task.id ? a : b; why = 'no difference found: by task id'; }
+        if (b.task.dependsOn.includes(a.task.id) || a.task.dependsOn.includes(b.task.id)) { first = b.task.dependsOn.includes(a.task.id) ? a : b; why = 'the other task depends on it'; } else if (changers.size === 1) { first = changers.has(idOf(a)) ? a : b; why = dependencies.length ? 'review the removed package before adapting the new import' : `it changes ${[...breaks, ...sigs][0].symbol}, which the other one uses: the user adapts to the new shape once`; } else if (RANK[a.task.status] !== RANK[b.task.status]) { first = RANK[a.task.status] < RANK[b.task.status] ? a : b; why = `it is further along (${first.task.status})`; } else if (a.lines !== b.lines) { first = a.lines < b.lines ? a : b; why = 'it is the smaller change: the larger one merges the result once'; } else if (a.task.priority !== b.task.priority) { first = a.task.priority < b.task.priority ? a : b; why = 'it has the higher priority'; } else { first = a.task.id < b.task.id ? a : b; why = 'no difference found: by task id'; }
         pair.first = { id: idOf(first), why };
         edges.push([idOf(first), idOf(first === a ? b : a)]);
         pairs.push(pair);
@@ -991,6 +1034,7 @@ function forecast(store, { limit, engine } = {}) {
     const high = pairs.filter((p) => p.risk === 'high').length;
     return { at: now(), target: tipName, branches, pairs, order, omitted: candidates.length - examined,
       advice: !pairs.length ? 'No overlap between the branches in flight: they can land in any order.'
+        : pairs.some(p => p.dependencies) ? 'Check removed packages against new imports and resolve all reported risks before landing. Run checks on the combined tree.'
         : high ? `${high} pair(s) will not combine as they are. Land in the order given; the second of each pair merges ${cfg.branch} into its branch after the first lands, before it submits.`
           : 'The branches merge, but some touch the same code: land in the order given and let the checks on the merged result decide.' };
   } finally { trier.done(); }
