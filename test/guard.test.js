@@ -28,6 +28,22 @@ test('guard: secret access key assignments cannot escape shared-memory redaction
   }
   for (const ordinary of ['Set AWS_SECRET_ACCESS_KEY in production', 'Secret access key rotation is scheduled']) {
     assert.deepEqual(inspect(ordinary).secrets, [], ordinary);
+test('guard: legacy Notion integration tokens are removed without masking identifiers', () => {
+  const token = 'secret_' + 'Ab3'.repeat(14) + 'X'; // Synthetic 43-character body.
+  for (const input of [token, `Notion credential: ${token}`]) {
+    const result = inspect(input);
+    assert.deepEqual(result.secrets, ['Notion integration token']);
+    assert.equal(result.text, input.replace(token, '[Notion integration token removed]'));
+    assert.deepEqual(inspect(result.text).secrets, [], 'redaction is idempotent');
+  }
+  for (const ordinary of [
+    'secret_key', 'secret_token_value',
+    'secret_' + 'A'.repeat(42), 'secret_' + 'A'.repeat(44),
+    'prefix_' + token, 'not' + token, token + '_suffix',
+    'secret_' + 'A'.repeat(150_000),
+  ]) {
+    assert.deepEqual(inspect(ordinary).secrets, [], ordinary.slice(0, 80));
+    assert.equal(inspect(ordinary).text, ordinary);
   }
 });
 

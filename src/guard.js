@@ -188,6 +188,8 @@ const SECRET_RULES = [
   // Uppercase in the opaque body is a heuristic against lowercase identifiers,
   // not a guarantee that a candidate is a valid credential.
   ['LangSmith API key', /(?<![A-Za-z0-9_-])lsv2_(?:pt|sk)_(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{24,256}(?![A-Za-z0-9_-])/g],
+  // Earlier Notion integration keys used a distinct secret_ prefix with 43 alphanumerics.
+  ['Notion integration token', /(?<![A-Za-z0-9_-])secret_[A-Za-z0-9]{43}(?![A-Za-z0-9_-])/g],
   // PyPI macaroons use pypi- followed by at least 85 base64url characters.
   ['PyPI token', /(?<![A-Za-z0-9_-])pypi-[A-Za-z0-9_-]{85,}(?![A-Za-z0-9_-])/g],
   // Cookie and Set-Cookie headers can carry session credentials that are too
