@@ -1,6 +1,6 @@
 'use strict';
 // The commands a shell-only agent (or a person) uses instead of MCP:
-//   agenthaven task list|ready|show|search|create|claim|next|progress|check|uncheck|comment|done|release
+//   agenthaven task list|ready|show|resume|search|create|claim|next|progress|check|uncheck|comment|done|release
 //   agenthaven brief | doctor | export | import | templates
 // They call the same Store methods as the MCP tools, so ownership, leases,
 // dependencies, file claims, review rules and Guard apply unchanged. `--json`
@@ -27,6 +27,7 @@ const HELP = `Work on the board from a shell (no MCP needed). The same rules, le
 
   agenthaven task list    [--status s] [--assignee name] [--ready | --not-ready] [--limit n] [--cursor c] [--fields a,b]
   agenthaven task ready                                      the tasks you can start now, most important first
+  agenthaven task resume <task>                              read a compact handoff snapshot (no claim)
   agenthaven task show <task>                                one task in full, with the lessons that apply
   agenthaven task search <words> [--status s] [--limit n]    search titles, descriptions, comments, handoffs and notes
   agenthaven task create <title> [--template name] [--description text] [--priority 0-3] [--files a,b] [--skills a,b]
@@ -175,6 +176,11 @@ function task(ctx) {
       print(board.pageTasks(ctx.known(), { status: one('status'), assignee: one('assignee'), ready, limit: one('limit'), cursor: one('cursor'), fields: many('fields', ','), actor: ctx.reader }), pageText);
       return EXIT.OK;
     }
+    case 'resume': {
+      const s = ctx.known();
+      print(s.resumePacket(resolveId(s, rest[0])), value => JSON.stringify(value, null, 2));
+      return EXIT.OK;
+    }
     case 'show': {
       const s = ctx.known();
       print(withLessons(s, s.getTask(resolveId(s, rest[0])), ctx.reader), taskText);
@@ -277,8 +283,8 @@ function task(ctx) {
       return EXIT.OK;
     }
     default:
-      throw new UsageError(verb ? `unknown task command "${verb}"; use list, ready, show, search, create, claim, next, progress, check, uncheck, comment, done or release`
-        : 'usage: agenthaven task <list|ready|show|search|create|claim|next|progress|check|uncheck|comment|done|release> (see agenthaven task --help)');
+      throw new UsageError(verb ? `unknown task command "${verb}"; use list, ready, show, resume, search, create, claim, next, progress, check, uncheck, comment, done or release`
+        : 'usage: agenthaven task <list|ready|show|resume|search|create|claim|next|progress|check|uncheck|comment|done|release> (see agenthaven task --help)');
   }
 }
 

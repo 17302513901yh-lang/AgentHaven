@@ -139,6 +139,28 @@ function renderAgents() {
   sel.replaceChildren(el('option', { value: '', textContent: 'All agents' }), ...agents.map((a) => el('option', { value: a.name, textContent: a.name, selected: a.name === cur })));
 }
 
+function renderChain(chain) {
+  const panel = $('#chain');
+  panel.hidden = !chain || (!chain.unresolved && chain.length < 2);
+  if (panel.hidden) return;
+  const byId = new Map(tasks.map(t => [t.id, t]));
+  const label = chain.unresolved ? 'Dependency cycle · check dependencies and split parents'
+    : `Longest chain · ${chain.length} tasks`;
+  const items = chain.path.map(id => byId.get(id));
+  // Stats and tasks may have crossed a write during refresh.
+  if (items.some(t => !t || t.status === 'done')) { panel.hidden = true; return; }
+  const signature = JSON.stringify([label, items.map(t => [t.id, t.title, t.status])]);
+  if (panel.dataset.signature === signature) return;
+  panel.dataset.signature = signature;
+  panel.replaceChildren(el('strong', { textContent: label }));
+  for (const t of items) {
+    panel.append(el('button', { type: 'button', className: 'ghost', textContent: t.title,
+      title: t.status, onclick: () => openTask(t.id) }));
+    if (t !== items.at(-1)) panel.append('→');
+  }
+  if (chain.length > items.length) panel.append(`+${chain.length - items.length} more`);
+}
+
 async function render() {
   const q = $('#note-search').value.trim();
   const [t, notes, activity, claims, ag, stats] = await Promise.all([
@@ -146,6 +168,7 @@ async function render() {
   ]);
   tasks = t; agents = ag;
   renderStats(stats);
+  renderChain(stats.dependencyChain);
   renderTeam(stats);
   await renderInbox();
   renderAgents();

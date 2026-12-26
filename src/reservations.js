@@ -215,8 +215,8 @@ function holderOf(store, file, me = new Set(), ci = undefined) {
 
 function install(StoreClass) {
   const assertFilesFree = StoreClass.assertFilesFree;
-  StoreClass.assertFilesFree = function assertFilesFreeAndUnreserved(data, taskId, actor, files) {
-    assertFilesFree.call(this, data, taskId, actor, files);
+  StoreClass.assertFilesFree = function assertFilesFreeAndUnreserved(data, taskId, actor, files, holders) {
+    assertFilesFree.call(this, data, taskId, actor, files, holders);
     assertFree(data, actor, files);
   };
   const getContext = StoreClass.prototype.getContext;

@@ -8,7 +8,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-const { Store, defaultDataDir, isReservedKey } = require('./store');
+const { Store, ValidationError, defaultDataDir, isReservedKey } = require('./store');
 const workboard = require('./workboard');
 const dreams = require('./dream');
 const checks = require('./checks');
@@ -134,7 +134,14 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
     ['POST', /^\/api\/notes\/([\w-]+)\/remove$/, (q, b, a, id) => { humanOnly(a); return a.s.releaseNote(id, { actor: a.actor, remove: true }); }],
     ['GET', /^\/api\/inbox$/, (q, b, a) => a.s.inbox({ actor: a.actor, markRead: q.get('markRead') !== 'false' })],
     ['POST', /^\/api\/messages$/, (q, b, a) => a.s.sendMessage({ ...b, actor: a.actor })],
-    ['GET', /^\/api\/tasks\/([\w-]+)\/context$/, (q, b, a, id) => { const c = a.s.getContext(id, { actor: a.actor }); return { ...c, lessons: dreams.lessonsFor(a.s, c.task, { agent: a.actor }) }; }],
+    ['GET', /^\/api\/tasks\/([\w-]+)\/context$/, (q, b, a, id) => {
+      if (q.has('resume')) {
+        if (q.getAll('resume').length !== 1 || !['true', 'false'].includes(q.get('resume'))) throw new ValidationError('resume must be true or false');
+        if (q.get('resume') === 'true') return a.s.resumePacket(id);
+      }
+      const c = a.s.getContext(id, { actor: a.actor });
+      return { ...c, lessons: dreams.lessonsFor(a.s, c.task, { agent: a.actor }) };
+    }],
     ['POST', /^\/api\/tasks\/([\w-]+)\/questions$/, (q, b, a, id) => a.s.askQuestion(id, { ...b, to: b.to || 'anyone', actor: a.actor })],
     ['POST', /^\/api\/tasks\/([\w-]+)\/answers$/, (q, b, a, id) => a.s.answerQuestion(id, { ...b, actor: a.actor })],
     ['POST', /^\/api\/tasks\/([\w-]+)\/split$/, (q, b, a, id) => a.s.splitTask(id, { ...b, actor: a.actor })],

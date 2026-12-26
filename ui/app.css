@@ -211,3 +211,7 @@ fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 10px}legend{
 .onboard-connect{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .onboard-connect:empty{display:none}
 .inline-btn{padding:2px 10px;font-size:13px}
+
+#chain:not([hidden]){display:flex;align-items:center;gap:8px;overflow-x:auto;padding:6px;margin-bottom:10px;white-space:nowrap;color:var(--info);font-size:13px}
+#chain button{max-width:16rem;flex:none;overflow:hidden;text-overflow:ellipsis;border-color:var(--line);background:var(--panel);color:var(--ink)}
+#chain button:hover{border-color:var(--info)}

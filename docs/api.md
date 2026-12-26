@@ -64,7 +64,7 @@ HTTP schemas; existing Store validation remains authoritative.
 | `POST` | `/api/notes/:id/remove` | Remove quarantined note; Human HTTP and Store human | Empty object; no MCP equivalent |
 | `GET` | `/api/inbox` | Read messages, questions and reviews; Agent | Query `markRead=false` avoids advancing inbox cursor; [`inbox`](../src/mcp.js) |
 | `POST` | `/api/messages` | Send message; Agent | `to`, `body`, optional `task`; [`send_message`](../src/mcp.js) |
-| `GET` | `/api/tasks/:id/context` | Read task context plus lessons; Agent | Task id; [`get_context`](../src/mcp.js) |
+| `GET` | `/api/tasks/:id/context` | Read task context plus lessons or [compact handoff](resume.md) with `?resume=true`; Agent | Task id; [`get_context`](../src/mcp.js) |
 | `POST` | `/api/tasks/:id/questions` | Ask question, blocking holder's task; Agent | `question`, optional `to` (default `anyone`); [`ask_question`](../src/mcp.js) |
 | `POST` | `/api/tasks/:id/answers` | Answer open question; Agent subject to question rules | `answer`, optional `question` id; [`answer_question`](../src/mcp.js) |
 | `POST` | `/api/tasks/:id/split` | Split into subtasks; Agent under task rules | `parts` array, optional `sequential`; [`split_task`](../src/mcp.js) |

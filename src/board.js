@@ -23,17 +23,17 @@ const actorOf = (actor) => {
   if (actor.length > 100) throw new ValidationError('actor is too long (max 100)');
   return actor.trim();
 };
-const queueOrder = (a, b) => a.priority - b.priority || Date.parse(a.createdAt) - Date.parse(b.createdAt);
+const { schedule } = require('./schedule');
 
 // ---- readiness ---------------------------------------------------------------
 
 // Why `actor` cannot start an open task now: one entry per cause, each with a
 // sentence (`text`) and the ids or names a program needs. Empty means ready.
-function whyNotReady(data, task, actor, skills) {
+function whyNotReady(data, task, actor, skills, index = schedule(data.tasks, ACTIVE)) {
   const why = [];
-  const kids = data.tasks.filter((t) => t.parent === task.id && t.status !== 'done');
+  const kids = index.children.get(task.id) || [];
   if (kids.length) why.push({ reason: 'split', text: `split into ${kids.length} open subtask(s): work on those`, subtasks: kids.slice(0, 10).map((k) => k.id) });
-  const deps = Store.depsOpen(data, task);
+  const deps = index.dependencies(task);
   if (deps.length) {
     why.push({ reason: 'dependency', text: `waits on ${deps.slice(0, 5).map((d) => `${d.id} (${d.status}${d.assignee ? `, ${d.assignee}` : ''})`).join(', ')}${deps.length > 5 ? ` and ${deps.length - 5} more` : ''}`,
       tasks: deps.slice(0, 10).map((d) => ({ id: d.id, title: clip(d.title, 80), status: d.status, assignee: d.assignee })) });
@@ -41,7 +41,7 @@ function whyNotReady(data, task, actor, skills) {
   const missing = task.skills.filter((s) => !skills.includes(s));
   if (missing.length) why.push({ reason: 'skill', text: `needs skill(s) you do not have: ${missing.join(', ')}`, missing });
   let held = 0;
-  for (const other of data.tasks) {
+  for (const other of index.holders) {
     if (other.id === task.id || !ACTIVE.includes(other.status) || !other.assignee || other.assignee === actor) continue;
     const file = task.files.find((f) => other.files.some((g) => overlaps(f, g)));
     if (!file) continue;
@@ -87,17 +87,17 @@ function limitOf(limit, { fallback, max }) {
 }
 
 // A cursor names the last row of the page before it: its position, its id and its
-// place in the queue order (priority, creation time). The id wins while that task
+// place in the queue order (priority, chain length, creation time). The id wins while that task
 // still matches, so new tasks do not shift the pages; when it is gone (claimed,
 // deleted, changed) the next page starts at the first row that sorts after it.
-const encodeCursor = (offset, t) => Buffer.from(`${offset}:${t.id}:${t.priority}:${Date.parse(t.createdAt) || 0}`).toString('base64url');
+const encodeCursor = (offset, t, depth) => Buffer.from(`${offset}:${t.id}:${t.priority}:${Date.parse(t.createdAt) || 0}:${depth}`).toString('base64url');
 function decodeCursor(cursor) {
   if (typeof cursor !== 'string' || cursor.length > 200) throw new ValidationError('cursor is not valid; start again without one');
   const text = Buffer.from(cursor, 'base64url').toString('utf8');
-  const [first, id, priority, created] = text.split(':');
+  const [first, id, priority, created, depth] = text.split(':');
   const offset = Number(first);
   if (!first || !id || !Number.isInteger(offset) || offset < 0) throw new ValidationError('cursor is not valid; start again without one');
-  const key = priority !== undefined && created !== undefined && /^\d+$/.test(priority) && /^\d+$/.test(created) ? { priority: Number(priority), created: Number(created) } : null;
+  const key = priority !== undefined && created !== undefined && /^\d+$/.test(priority) && /^\d+$/.test(created) ? { priority: Number(priority), created: Number(created), depth: Number(depth) || 0 } : null;
   return { offset, id, key };
 }
 
@@ -120,11 +120,12 @@ function pageTasks(store, { status, assignee, ready, limit, cursor, fields, acto
   const picked = fieldsOf(fields);
   const data = store.fresh();
   const skills = skillsOf(data, actor);
+  const index = schedule(data.tasks, ACTIVE);
   const why = new Map();
-  const reasons = (t) => { if (!why.has(t.id)) why.set(t.id, whyNotReady(data, t, actor, skills)); return why.get(t.id); };
+  const reasons = (t) => { if (!why.has(t.id)) why.set(t.id, whyNotReady(data, t, actor, skills, index)); return why.get(t.id); };
 
   let rows = data.tasks.filter((t) => (!status || t.status === status) && (!assignee || t.assignee === assignee));
-  if (want !== undefined) rows = rows.filter((t) => isOpen(t) && (reasons(t).length === 0) === want).sort(queueOrder);
+  if (want !== undefined) rows = rows.filter((t) => isOpen(t) && (reasons(t).length === 0) === want).sort(index.order);
 
   let start = 0;
   if (cursor !== undefined && cursor !== null && cursor !== '') {
@@ -137,10 +138,15 @@ function pageTasks(store, { status, assignee, ready, limit, cursor, fields, acto
       // the page it just read), so the old position is only the last resort. Showing a
       // row twice is better than skipping one.
       const live = data.tasks.find((t) => t.id === c.id);
-      const key = live ? { priority: live.priority, created: Date.parse(live.createdAt) || 0 } : c.key;
+      const key = c.key;
       let next = -1;
       if (want !== undefined && key) {
-        next = rows.findIndex((t) => t.priority > key.priority || (t.priority === key.priority && (Date.parse(t.createdAt) || 0) >= key.created));
+        next = rows.findIndex((t) => {
+          if (t.priority !== key.priority) return t.priority > key.priority;
+          if (!key.depth || !index.rank(t)) return true;
+          if (index.rank(t) !== key.depth) return index.rank(t) < key.depth;
+          return (Date.parse(t.createdAt) || 0) >= key.created;
+        });
       } else if (want === undefined && live) {
         const order = new Map(data.tasks.map((t, i) => [t, i]));
         const where = order.get(live);
@@ -162,7 +168,7 @@ function pageTasks(store, { status, assignee, ready, limit, cursor, fields, acto
     for (const f of picked) if (full[f] !== undefined) row[f] = full[f];
     return row;
   });
-  return { tasks, total: rows.length, limit: take, nextCursor: end < rows.length && page.length ? encodeCursor(end, page[page.length - 1]) : null, readyFor: actor };
+  return { tasks, total: rows.length, limit: take, nextCursor: end < rows.length && page.length ? encodeCursor(end, page[page.length - 1], index.rank(page[page.length - 1])) : null, readyFor: actor };
 }
 
 // ---- search --------------------------------------------------------------------
@@ -272,11 +278,12 @@ function brief(store, { actor, markSeen = true } = {}) {
   });
 
   const held = data.tasks.filter((t) => t.assignee === actor && t.status !== 'done');
-  const open = data.tasks.filter(isOpen).sort(queueOrder);
+  const index = schedule(data.tasks, ACTIVE);
+  const open = data.tasks.filter(isOpen).sort(index.order);
   const waiting = { dependency: 0, skill: 0, file: 0, split: 0 };
   const ready = [];
   for (const t of open) {
-    const why = whyNotReady(data, t, actor, skills);
+    const why = whyNotReady(data, t, actor, skills, index);
     if (!why.length) ready.push(t);
     for (const reason of new Set(why.map((w) => w.reason))) waiting[reason] += 1;
   }
