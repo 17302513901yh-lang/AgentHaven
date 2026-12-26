@@ -160,6 +160,8 @@ const SECRET_RULES = [
   ['Linear API key', /(?<![A-Za-z0-9_])lin_api_[A-Za-z0-9]{40}(?![A-Za-z0-9_])/g],
   // New Relic User API keys are NRAK-prefixed; the 27-character body is bounded.
   ['New Relic user API key', /(?<![A-Za-z0-9_-])NRAK-[A-Za-z0-9]{27}(?![A-Za-z0-9_-])/g],
+  // Octopus Deploy API keys use the API- prefix and 26 uppercase letters or digits.
+  ['Octopus Deploy API key', /(?<![A-Za-z0-9_-])API-[A-Z0-9]{26}(?![A-Za-z0-9_-])/g],
   ['DigitalOcean token', /(?<![A-Za-z0-9_])(?:dop|doo|dor)_v1_[0-9a-f]{64}(?![A-Za-z0-9_])/g],
   // Dropbox short-lived tokens have sl. or sl.u. prefixes; size is opaque and unbounded.
   ['Dropbox OAuth access token', /(?<![A-Za-z0-9_.-])sl\.(?:u\.)?[A-Za-z0-9_-]{50,}(?![A-Za-z0-9_-])/g],
