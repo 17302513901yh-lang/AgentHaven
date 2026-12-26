@@ -129,6 +129,11 @@ const SECRET_RULES = [
   // Figma PATs commonly use a figd_ prefix. Figma does not publish a
   // guaranteed body format, so the length bound is a redaction heuristic.
   ['Figma personal access token', /(?<![A-Za-z0-9_-])figd_[A-Za-z0-9_-]{40,200}(?![A-Za-z0-9_-])/g],
+  // Wrangler login OAuth credentials use cfoat_, not the cfk_/cfut_/cfat_
+  // API-key shapes. Cloudflare does not publish a fixed payload length;
+  // a conservative minimum and full identifier boundaries limit false hits.
+  ['Cloudflare Wrangler OAuth token', /(?<![A-Za-z0-9_-])cfoat_[A-Za-z0-9_-]{24,}(?![A-Za-z0-9_-])/g],
+
   ['Linear API key', /(?<![A-Za-z0-9_])lin_api_[A-Za-z0-9]{40}(?![A-Za-z0-9_])/g],
   ['DigitalOcean token', /(?<![A-Za-z0-9_])(?:dop|doo|dor)_v1_[0-9a-f]{64}(?![A-Za-z0-9_])/g],
   // Doppler publishes strict formats for its CLI, personal, service, service
