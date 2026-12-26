@@ -98,6 +98,8 @@ const SECRET_RULES = [
   // to avoid lowercase kebab-case names, and exclude adjacent identifier characters.
   ['Tailscale key', /(?<=^|[^A-Za-z0-9_-])tskey-(?:api|auth|client|scim|webhook)-[A-Za-z0-9]{8,}-(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{12,}(?=[^A-Za-z0-9_-]|$)/g],
   // Pulumi Cloud credentials use pul- followed by a lowercase hexadecimal body.
+  // Prefect Cloud personal API keys use a pnu_ prefix and 36-character body.
+  ['Prefect Cloud API key', /(?<![A-Za-z0-9_])pnu_[A-Za-z0-9]{36}(?![A-Za-z0-9_-])/g],
   ['Pulumi Cloud access token', /(?<![A-Za-z0-9_-])pul-[0-9a-f]{40}(?![A-Za-z0-9_-])/g],
   // Perplexity API keys have a pplx- prefix and 48-character opaque body.
   ['Perplexity API key', /(?<![A-Za-z0-9_-])pplx-[A-Za-z0-9]{48}(?![A-Za-z0-9_-])/g],
