@@ -152,7 +152,7 @@ const closestCommand = (typed) => {
   return best;
 };
 
-switch (cmd) {
+switch (require('../src/cli-extra').COMMANDS.includes(cmd) ? 'extra' : cmd) {
   case 'mcp':
     require('../src/mcp').serve({ store: store(), agent: flag('agent', process.env.AGENTHAVEN_AGENT), tools: flag('tools', process.env.AGENTHAVEN_TOOLS) });
     break;
@@ -379,8 +379,8 @@ switch (cmd) {
   case 'task': case 'brief': case 'doctor': case 'export': case 'import': case 'templates':
     process.exitCode = require('../src/cli').run(cmd, rawArgs);
     break;
-  // Reservations, stale work, archive, links, policy, webhooks and landing (src/cli-extra.js); all print JSON.
-  case 'reserve': case 'release': case 'reservations': case 'stale': case 'archive': case 'restore': case 'relate': case 'policy': case 'dod': case 'webhooks': case 'land':
+  // Every command that src/cli-extra.js lists (its COMMANDS); all print JSON.
+  case 'extra':
     Promise.resolve().then(() => require('../src/cli-extra').run(cmd, positional, { store, agent: flag('agent', process.env.AGENTHAVEN_AGENT) }))
       .then((out) => { console.log(JSON.stringify(out, null, 2)); if (out && out.ok === false) process.exitCode = 1; }, report);
     break;

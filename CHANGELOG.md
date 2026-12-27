@@ -3,7 +3,7 @@
 All notable changes to AgentHaven. Full notes for each version are in [`docs/releases/`](docs/releases/),
 and the installers are on the [Releases page](https://github.com/laaielichter/AgentHaven/releases).
 
-## Unreleased
+## 0.11.0
 
 - **Duplicate work is recognised before two agents do it twice** (`find_duplicates`, `agenthaven task duplicates`, `GET /api/duplicates`): `create_task` names tasks that look like the same work and refuses them with `unique`; claiming a task says when another agent is already on something alike. (#329)
 - **One list of decisions for people** (`decision_queue`, `agenthaven decisions`, *Waiting for you* in the dashboard): questions, reviews, budgets, escalations, quarantined notes and a stopped landing queue, one entry per task, with what holds up the most work first. (#332)
