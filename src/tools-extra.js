@@ -9,6 +9,8 @@ const links = require('./links');
 const duplicates = require('./duplicates');
 const performance = require('./performance');
 const decisions = require('./decisions');
+const simulation = require('./simulate');
+const history = require('./timeline');
 const landing = require('./landing');
 
 const str = (description) => ({ type: 'string', description });
@@ -56,6 +58,13 @@ const EXTRA = [
   { name: 'decision_queue', description: 'What waits for a person or the lead, in one list and one entry per task: questions, reviews, budgets, escalations, quarantined notes and a stopped landing queue. Sorted by priority and by how many tasks wait for it, with the call that decides each one.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: decisions.LIMITS.max, description: 'Entries (default 20)' } } },
     run: (s, a) => decisions.decisions(s, { limit: a.limit }) },
+  { name: 'timeline', description: 'What happened: without a task, who worked on what and when and how it ended (clean, corrected, broke, expired, passed on, busy); with a task, every step with its result, the branch, checks and who approved.',
+    inputSchema: { type: 'object', properties: { task: str('Replay this task step by step'), agent: str('Only this agent'), since: str('Only from this moment, e.g. 2026-01-31T09:00:00Z'), limit: { type: 'integer', minimum: 1, maximum: history.LIMITS.max, description: 'Newest rows (default 200)' } } },
+    run: (s, a) => history.timeline(s, a) },
+  { name: 'simulate_project', description: 'Forecast the open work with teams of different sizes, before anyone starts: median and likely duration, how busy the agents are, what waits for files in use, the longest chain and the smallest team that is about as fast as the best. Durations come from finished tasks on this board; it says when that is a guess. Changes nothing, starts nobody.',
+    inputSchema: { type: 'object', properties: { agents: { type: 'array', items: { type: 'integer', minimum: 1, maximum: simulation.LIMITS.agents }, description: 'Team sizes to compare (default 1, 2, 3, 4, 6, 8)' },
+      minutesPerTask: { type: 'number', description: 'Use this for every task instead of the history' } } },
+    run: (s, a) => simulation.simulate(s, a) },
   { name: 'land_task', description: 'Put your finished task (done, and approved when it needs review) in the landing queue: AgentHaven merges its branch onto the current target in a scratch worktree, runs the checks on the merged result and lands it only when green. A conflict or failing check comes back to you as a task with the exact context. Then call run_landing.',
     inputSchema: { type: 'object', properties: { ...id, branch: str('Only for a task without a worktree: the branch its work is on'), remove: { type: 'boolean', description: 'Take the task out of the queue instead' } }, required: ['id'] },
     run: (s, a, actor) => (a.remove ? landing.dequeue(s, a.id, { actor }) : landing.enqueue(s, a.id, { actor, branch: a.branch })) },
@@ -83,10 +92,10 @@ function register({ TOOLS, PROFILES, READ_ONLY, IDEMPOTENT }) {
   TOOLS.push(...EXTRA);
   PROFILES.code.push('reserve_files', 'release_files', 'list_reservations', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
   PROFILES.review.push('landing_queue', 'landing_forecast');
-  PROFILES.plan.push('link_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'list_archive', 'landing_forecast');
-  PROFILES.team.push('list_reservations', 'stale_tasks');
-  PROFILES.lead.push('decision_queue', 'stale_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
-  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'find_duplicates', 'agent_performance', 'match_agents', 'decision_queue', 'landing_queue', 'landing_forecast']) READ_ONLY.add(name);
+  PROFILES.plan.push('simulate_project', 'link_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'list_archive', 'landing_forecast');
+  PROFILES.team.push('timeline', 'list_reservations', 'stale_tasks');
+  PROFILES.lead.push('decision_queue', 'timeline', 'simulate_project', 'stale_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
+  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'find_duplicates', 'agent_performance', 'match_agents', 'decision_queue', 'simulate_project', 'timeline', 'landing_queue', 'landing_forecast']) READ_ONLY.add(name);
   for (const name of ['release_files', 'link_tasks', 'land_task']) IDEMPOTENT.add(name); // queueing a queued task answers with its place
 
   const create = TOOLS.find((t) => t.name === 'create_task');

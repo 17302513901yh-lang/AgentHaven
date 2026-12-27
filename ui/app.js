@@ -452,6 +452,56 @@ async function createTask(body) {
 }
 $('#similar-ok').addEventListener('click', () => { $('#similar-banner').hidden = true; });
 
+// ---- forecast and timeline -----------------------------------------------------------
+
+const span = (min) => (min < 60 ? `${Math.round(min)} min` : min < 48 * 60 ? `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')} min` : `${(min / 1440).toFixed(1)} days`);
+$('#forecast-open').addEventListener('click', async () => {
+  let r;
+  try { r = await api('/api/simulate'); } catch (err) { showError(err); return; }
+  const cell = (tag, text) => el(tag, { textContent: text });
+  $('#forecast-why').textContent = r.openTasks ? `${r.openTasks} open task(s). ${r.why}${r.estimatedCostUsd === null ? '' : ` About $${r.estimatedCostUsd.toFixed(2)} for ${r.tasksWithCost} task(s) with a known cost.`}` : r.why;
+  $('#forecast-table').hidden = !r.openTasks;
+  $('#forecast-table').replaceChildren(el('tr', {}, ['Agents', 'About', '8 in 10 within', 'Busy'].map((h) => cell('th', h))),
+    ...r.teams.map((t) => el('tr', { className: t.agents === r.suggested ? 'best' : '' }, cell('td', `${t.agents}${t.agents === r.suggested ? ' · enough' : ''}`), cell('td', span(t.minutes)), cell('td', span(t.minutesLikely)), cell('td', `${Math.round(t.busy * 100)}%`))));
+  $('#forecast-notes').replaceChildren(...r.notes.map((n) => el('li', { textContent: n })));
+  $('#forecast-dialog').showModal();
+});
+
+const HOW = { clean: 'done at once', corrected: 'done after corrections', broke: 'broke the target when landing', expired: 'claim expired', 'passed on': 'passed on', busy: 'working on it' };
+async function drawTimeline() {
+  const hours = $('#timeline-range').value;
+  const r = await api(`/api/timeline${hours ? `?since=${encodeURIComponent(new Date(Date.now() - hours * 3600000).toISOString())}` : ''}`);
+  const end = Date.parse(r.now);
+  const start = hours ? end - hours * 3600000 : Math.min(end - 60000, ...r.spans.map((s) => Date.parse(s.from)));
+  const x = (t) => Math.max(0, Math.min(100, ((t - start) / (end - start)) * 100));
+  const lanes = r.agents.map((name) => {
+    // Work that overlaps in time gets a row of its own.
+    const rows = [];
+    const bars = r.spans.filter((s) => s.agent === name).map((s) => {
+      const a = Date.parse(s.from);
+      const b = s.to ? Date.parse(s.to) : end;
+      let k = rows.findIndex((busyUntil) => busyUntil <= a);
+      if (k < 0) k = rows.push(0) - 1;
+      rows[k] = b;
+      const text = `${s.title} · ${HOW[s.how] || s.how} · ${span((b - a) / 60000)}`;
+      const bar = el('button', { type: 'button', className: `span ${s.how.replace(' ', '-')}`, textContent: s.title, title: text, onclick: () => { $('#timeline-dialog').close(); openTask(s.task); } });
+      bar.setAttribute('aria-label', text);
+      Object.assign(bar.style, { left: `${x(a)}%`, width: `${Math.max(0.6, x(b) - x(a))}%`, top: `${4 + k * 26}px` });
+      return bar;
+    });
+    const track = el('div', { className: 'track' }, bars);
+    track.style.height = `${rows.length * 26 + 4}px`;
+    return el('div', { className: 'lane' }, el('span', { className: 'name', textContent: name, title: name }), track);
+  });
+  const day = end - start > 86400000;
+  const label = (f) => new Date(start + (end - start) * f).toLocaleString([], day ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+  const ticks = [0, 0.5, 1].map((f) => { const s = el('span', { textContent: f === 1 ? 'now' : label(f) }); Object.assign(s.style, f === 1 ? { right: '0' } : { left: `${f * 100}%` }); return s; });
+  $('#timeline-lanes').replaceChildren(...(lanes.length ? [el('div', { className: 'lane axis' }, el('div'), el('div', { className: 'track' }, ticks)), ...lanes] : [el('p', { className: 'm', textContent: 'Nobody worked on a task in this period.' })]));
+  $('#timeline-note').textContent = `${r.missingBefore ? `The log starts at ${new Date(r.missingBefore).toLocaleString()}; earlier work is not shown. ` : ''}${r.total > r.spans.length ? `The newest ${r.spans.length} of ${r.total} are shown. ` : ''}${lanes.length ? 'Green: done at once. Yellow: after corrections. Red: expired or broke the target. Blue: busy now. Grey: passed on.' : ''}`;
+}
+$('#timeline-open').addEventListener('click', () => drawTimeline().then(() => $('#timeline-dialog').showModal(), showError));
+$('#timeline-range').addEventListener('change', () => drawTimeline().catch(showError));
+
 // ---- quick add, notes, filters -----------------------------------------------------
 
 $('#new-task').addEventListener('submit', (e) => {

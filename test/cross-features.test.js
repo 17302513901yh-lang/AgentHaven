@@ -170,7 +170,7 @@ test('mcp: tool profiles stay consistent (core is small, every tool is in a prof
   assert.deepEqual(PROFILES.all, names);
   // The numbers the README and the site name.
   assert.equal(PROFILES.core.length, 20);
-  assert.equal(PROFILES.all.length, 61);
+  assert.equal(PROFILES.all.length, 63);
   const doc = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   assert.match(doc('README.md'), new RegExp(`text of all ${PROFILES.all.length} \\(`));
   assert.match(doc('docs/index.html'), new RegExp(`from the ${PROFILES.all.length} there are`));

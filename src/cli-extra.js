@@ -8,13 +8,15 @@
 const { reservations, stale, archive, links, policy, webhooks, landing } = require('./board-extras');
 const performance = require('./performance');
 const { decisions } = require('./decisions');
+const { simulate } = require('./simulate');
+const { timeline } = require('./timeline');
 const { ValidationError } = require('./store');
 
-const COMMANDS = ['reserve', 'release', 'reservations', 'stale', 'archive', 'restore', 'relate', 'policy', 'dod', 'webhooks', 'land', 'performance', 'match', 'decisions'];
+const COMMANDS = ['reserve', 'release', 'reservations', 'stale', 'archive', 'restore', 'relate', 'policy', 'dod', 'webhooks', 'land', 'performance', 'match', 'decisions', 'simulate', 'timeline'];
 // The `name=value` options of each command; any other word stays a word (a path, a DoD line).
 const OPTIONS = {
   reserve: ['ttl', 'task'], release: ['task'], stale: ['limit'], archive: ['offset', 'limit'], policy: ['staleHours', 'archiveDays'], webhooks: ['events', 'secret'],
-  decisions: ['limit'], performance: ['agent', 'area', 'limit'], match: ['limit'],
+  decisions: ['limit'], simulate: ['agents', 'minutes'], timeline: ['agent', 'since', 'limit'], performance: ['agent', 'area', 'limit'], match: ['limit'],
   land: ['branch', 'mode', 'batch', 'auto', 'max', 'limit', 'offset'],
 };
 // ... and of each `land` verb, with how many plain words it takes (the verb included).
@@ -30,6 +32,8 @@ const HELP = `  agenthaven reserve <path|glob> ... [ttl=30] [task=<id>]    reser
   agenthaven restore <task id>                               bring an archived task back
   agenthaven relate <task> <type> <other task> [remove]      link tasks: discovered-from, duplicates, supersedes, relates-to
   agenthaven decisions [limit=20]                            what waits for a person or the lead, most urgent first
+  agenthaven timeline [<task id>] [agent=<name>] [since=<date>] [limit=200]   who did what and when, or one task step by step
+  agenthaven simulate [agents=1,2,4] [minutes=<per task>]    how long the open work takes, and how many agents are worth having
   agenthaven performance [agent=<name>] [area=<skill>] [limit=20]   what each agent has shown it can do here
   agenthaven match <task id> [limit=5]                       who fits this task; a suggestion, nothing is assigned
   agenthaven policy [staleHours=72] [archiveDays=30]         human: show or set the board policy
@@ -146,6 +150,8 @@ function run(cmd, words, { store, agent } = {}) {
       }
       return landing.enqueue(s, taskId(verb), { actor, branch: opts.branch });
     }
+    case 'timeline': return timeline(s, { task: rest[0] === undefined ? undefined : require('./cli').resolveId(s, rest[0]), agent: opts.agent, since: opts.since, limit: opts.limit === undefined ? undefined : whole(opts.limit, 'limit') });
+    case 'simulate': return simulate(s, { agents: opts.agents === undefined ? undefined : opts.agents.split(',').map((n) => whole(n, 'agents')), minutesPerTask: opts.minutes === undefined ? undefined : whole(opts.minutes, 'minutes') });
     case 'decisions': return decisions(s, { limit: opts.limit === undefined ? undefined : whole(opts.limit, 'limit') });
     case 'performance': return performance.report(s, { agent: opts.agent, area: opts.area, limit: opts.limit === undefined ? undefined : whole(opts.limit, 'limit') });
     case 'match': return performance.match(s, require('./cli').resolveId(s, need(rest[0], 'match <task id> [limit=5]')), { limit: opts.limit === undefined ? undefined : whole(opts.limit, 'limit') });
