@@ -3,6 +3,10 @@
 All notable changes to AgentHaven. Full notes for each version are in [`docs/releases/`](docs/releases/),
 and the installers are on the [Releases page](https://github.com/laaielichter/AgentHaven/releases).
 
+## Unreleased
+
+- **Windows: automatic updates find the installer again.** The update file named `AgentHaven-Setup-….exe` while the release held `AgentHaven.Setup.….exe`. The installer now gets that name when it is built, and a release whose update files point to a missing file is not published.
+
 ## 0.11.0
 
 - **Duplicate work is recognised before two agents do it twice** (`find_duplicates`, `agenthaven task duplicates`, `GET /api/duplicates`): `create_task` names tasks that look like the same work and refuses them with `unique`; claiming a task says when another agent is already on something alike. (#329)

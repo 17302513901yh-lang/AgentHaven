@@ -154,3 +154,11 @@ test('nested or broken tags cannot survive the clean-up', () => {
   const out = notesToText('<scr<script>ipt>alert(1)</scr</script>ipt> <img src=x onerror=1');
   assert.ok(!/[<>]/.test(out), out);
 });
+
+// GitHub turns spaces in a file name into dots, and the update file then points to
+// a name that does not exist: Windows updates failed that way up to 0.10.3.
+test('updater: the names of the installers survive the upload to GitHub', () => {
+  const { build } = require('../package.json');
+  assert.match(build.nsis.artifactName, /^[A-Za-z0-9.${}-]+$/);
+  assert.doesNotMatch(build.productName, /\s/, 'the mac files are named after the product');
+});

@@ -47,6 +47,13 @@ jobs:
             for need in latest.yml latest-mac.yml .exe .dmg; do
               if [[ " $assets" != *"$need"* ]]; then echo "::error::$tag has no $need yet: $assets"; exit 1; fi
             done
+            # The app downloads exactly the names these files give; GitHub renames a file with spaces.
+            for yml in latest.yml latest-mac.yml; do
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$yml" --output "/tmp/$yml" --clobber
+              for name in $(sed -n 's/^ *- url: //p' "/tmp/$yml"); do
+                if [[ " $assets " != *" $name "* ]]; then echo "::error::$yml points to $name, which is not in the release: $assets"; exit 1; fi
+              done
+            done
             gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
             echo "Published $tag"
           else

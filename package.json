@@ -74,6 +74,7 @@
       "icon": "build/icon.png"
     },
     "nsis": {
+      "artifactName": "AgentHaven-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
