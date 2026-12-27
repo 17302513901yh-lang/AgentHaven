@@ -101,7 +101,7 @@
       <ul id="guard-log" class="list small"></ul>
     </section>
     <section aria-labelledby="code-h">
-      <div class="row"><h2 id="code-h" class="grow">Code &amp; checks</h2><button type="button" id="radar-run" class="ghost" title="Files changed on more than one active branch">Conflict radar</button></div>
+      <div class="row"><h2 id="code-h" class="grow">Code &amp; checks</h2><button type="button" id="landing-open" class="ghost" title="Merge finished work onto the target, checked as merged" hidden>Landing</button><button type="button" id="radar-run" class="ghost" title="Files changed on more than one active branch">Conflict radar</button></div>
       <ul id="radar" class="list small"></ul>
       <details id="code-edit">
         <summary id="code-summary">Repository and checks</summary>
@@ -240,6 +240,20 @@
       <button type="button" id="dlg-cancel" class="ghost">Cancel</button>
       <button type="submit" value="save">Save</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="landing-dialog" aria-labelledby="landing-h">
+  <form method="dialog" class="stack">
+    <div class="row"><h2 id="landing-h" class="grow">Landing queue</h2><button type="button" id="landing-forecast" class="ghost">Which will collide?</button><button type="button" id="landing-run" class="ok">Run the queue</button></div>
+    <p id="landing-state" role="status" aria-live="polite"></p>
+    <code id="landing-take" hidden></code>
+    <p id="landing-error" class="need-text" role="alert" hidden></p>
+    <h3>Waiting</h3><ol id="landing-queue" class="list"></ol>
+    <div id="landing-ready-box"><h3>Finished, not queued</h3><ul id="landing-ready" class="list"></ul></div>
+    <div id="landing-pairs-box" hidden><h3>Forecast</h3><ul id="landing-pairs" class="list"></ul></div>
+    <h3>Landed or handed back</h3><ul id="landing-history" class="list small"></ul>
+    <div class="row"><span class="grow"></span><button type="submit" class="ghost">Close</button></div>
   </form>
 </dialog>
 

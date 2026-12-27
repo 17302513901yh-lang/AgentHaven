@@ -35,7 +35,7 @@ contributors; comment on the issue before you start.
 ## Phase 3: from board to control room (0.7)
 
 - [x] **Landing queue**: finished branches are merged in a scratch worktree, checked as merged, bisected when red and landed when green, with a forecast of collisions between branches in flight ([guide](docs/guides/landing.md)).
-- [ ] **The landing queue in the dashboard**: the queue, the last run and the forecast as a view, with a run button.
+- [x] **The landing queue in the dashboard**: the queue, the last run and the forecast as a view, with a run button.
 - [ ] **Start agents from the dashboard**: run Claude Code, Codex or Gemini CLI headless in the task's worktree, with live output and a stop button.
 - [x] **Timeline** per agent and per task: claims, progress, handoffs and checks, to replay what happened.
 - [ ] **Automatic cost tracking**: a hook reports token use, with a cost view per agent, vendor and goal, and a budget for the whole goal.
