@@ -88,7 +88,7 @@ function diagnose(store, { fix = false, actor = 'you', root = path.join(__dirnam
 
   // 4-8 need the board itself.
   let data = null;
-  if (readable) { try { data = store.read(); } catch (err) { add('board', 'error', `The board cannot be loaded: ${err.message}`, { fix: 'Repair or restore the workspace file (see above).' }); } }
+  if (readable) { try { data = store.view(); } catch (err) { add('board', 'error', `The board cannot be loaded: ${err.message}`, { fix: 'Repair or restore the workspace file (see above).' }); } }
   if (data) {
     const expired = data.tasks.filter((t) => t.status === 'doing' && t.assignee && t.leaseUntil && Date.parse(t.leaseUntil) <= store.now());
     if (expired.length) {

@@ -60,7 +60,7 @@ const meets = (a, b, ci) => glob.meets(foldCase(a, ci), foldCase(b, ci));
 // The first name in reservation `r` that can be the same file as `file` (a path or a glob).
 const hitIn = (r, file, ci) => namesOf(r).find((name) => meets(name, file, ci));
 // What a caller's paths and globs are read against: the board's folders, and whether a person asks.
-const reading = (store, actor) => { const data = store.read(); return { roots: Store.roots(data), human: Store.isHuman(data, actor) }; };
+const reading = (store, actor) => { const data = store.view(); return { roots: Store.roots(data), human: Store.isHuman(data, actor) }; };
 
 // Why a reservation has ended, or null while it stands.
 function ended(store, data, r) {
@@ -222,7 +222,7 @@ function install(StoreClass) {
   const getContext = StoreClass.prototype.getContext;
   StoreClass.prototype.getContext = function getContextWithReservations(id, opts = {}) {
     const c = getContext.call(this, id, opts);
-    const near = (this.read().reservations || []).filter((r) => r.agent !== opts.actor && c.task.files.some((f) => hitIn(r, f)))
+    const near = (this.view().reservations || []).filter((r) => r.agent !== opts.actor && c.task.files.some((f) => hitIn(r, f)))
       .map((r) => ({ id: r.id, agent: r.agent, files: namesOf(r), until: r.expiresAt }));
     return near.length ? { ...c, reservationsNearby: near } : c;
   };

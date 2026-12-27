@@ -452,6 +452,56 @@ async function createTask(body) {
 }
 $('#similar-ok').addEventListener('click', () => { $('#similar-banner').hidden = true; });
 
+// ---- forecast and timeline -----------------------------------------------------------
+
+const span = (min) => (min < 60 ? `${Math.round(min)} min` : min < 48 * 60 ? `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')} min` : `${(min / 1440).toFixed(1)} days`);
+$('#forecast-open').addEventListener('click', async () => {
+  let r;
+  try { r = await api('/api/simulate'); } catch (err) { showError(err); return; }
+  const cell = (tag, text) => el(tag, { textContent: text });
+  $('#forecast-why').textContent = r.openTasks ? `${r.openTasks} open task(s). ${r.why}${r.estimatedCostUsd === null ? '' : ` About $${r.estimatedCostUsd.toFixed(2)} for ${r.tasksWithCost} task(s) with a known cost.`}` : r.why;
+  $('#forecast-table').hidden = !r.openTasks;
+  $('#forecast-table').replaceChildren(el('tr', {}, ['Agents', 'About', '8 in 10 within', 'Busy'].map((h) => cell('th', h))),
+    ...r.teams.map((t) => el('tr', { className: t.agents === r.suggested ? 'best' : '' }, cell('td', `${t.agents}${t.agents === r.suggested ? ' · enough' : ''}`), cell('td', span(t.minutes)), cell('td', span(t.minutesLikely)), cell('td', `${Math.round(t.busy * 100)}%`))));
+  $('#forecast-notes').replaceChildren(...r.notes.map((n) => el('li', { textContent: n })));
+  $('#forecast-dialog').showModal();
+});
+
+const HOW = { clean: 'done at once', corrected: 'done after corrections', broke: 'broke the target when landing', expired: 'claim expired', 'passed on': 'passed on', busy: 'working on it' };
+async function drawTimeline() {
+  const hours = $('#timeline-range').value;
+  const r = await api(`/api/timeline${hours ? `?since=${encodeURIComponent(new Date(Date.now() - hours * 3600000).toISOString())}` : ''}`);
+  const end = Date.parse(r.now);
+  const start = hours ? end - hours * 3600000 : Math.min(end - 60000, ...r.spans.map((s) => Date.parse(s.from)));
+  const x = (t) => Math.max(0, Math.min(100, ((t - start) / (end - start)) * 100));
+  const lanes = r.agents.map((name) => {
+    // Work that overlaps in time gets a row of its own.
+    const rows = [];
+    const bars = r.spans.filter((s) => s.agent === name).map((s) => {
+      const a = Date.parse(s.from);
+      const b = s.to ? Date.parse(s.to) : end;
+      let k = rows.findIndex((busyUntil) => busyUntil <= a);
+      if (k < 0) k = rows.push(0) - 1;
+      rows[k] = b;
+      const text = `${s.title} · ${HOW[s.how] || s.how} · ${span((b - a) / 60000)}`;
+      const bar = el('button', { type: 'button', className: `span ${s.how.replace(' ', '-')}`, textContent: s.title, title: text, onclick: () => { $('#timeline-dialog').close(); openTask(s.task); } });
+      bar.setAttribute('aria-label', text);
+      Object.assign(bar.style, { left: `${x(a)}%`, width: `${Math.max(0.6, x(b) - x(a))}%`, top: `${4 + k * 26}px` });
+      return bar;
+    });
+    const track = el('div', { className: 'track' }, bars);
+    track.style.height = `${rows.length * 26 + 4}px`;
+    return el('div', { className: 'lane' }, el('span', { className: 'name', textContent: name, title: name }), track);
+  });
+  const day = end - start > 86400000;
+  const label = (f) => new Date(start + (end - start) * f).toLocaleString([], day ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+  const ticks = [0, 0.5, 1].map((f) => { const s = el('span', { textContent: f === 1 ? 'now' : label(f) }); Object.assign(s.style, f === 1 ? { right: '0' } : { left: `${f * 100}%` }); return s; });
+  $('#timeline-lanes').replaceChildren(...(lanes.length ? [el('div', { className: 'lane axis' }, el('div'), el('div', { className: 'track' }, ticks)), ...lanes] : [el('p', { className: 'm', textContent: 'Nobody worked on a task in this period.' })]));
+  $('#timeline-note').textContent = `${r.missingBefore ? `The log starts at ${new Date(r.missingBefore).toLocaleString()}; earlier work is not shown. ` : ''}${r.total > r.spans.length ? `The newest ${r.spans.length} of ${r.total} are shown. ` : ''}${lanes.length ? 'Green: done at once. Yellow: after corrections. Red: expired or broke the target. Blue: busy now. Grey: passed on.' : ''}`;
+}
+$('#timeline-open').addEventListener('click', () => drawTimeline().then(() => $('#timeline-dialog').showModal(), showError));
+$('#timeline-range').addEventListener('change', () => drawTimeline().catch(showError));
+
 // ---- quick add, notes, filters -----------------------------------------------------
 
 $('#new-task').addEventListener('submit', (e) => {
@@ -485,6 +535,7 @@ async function renderCode() {
   const c = await api('/api/code');
   $('#code-summary').textContent = c.repo ? `${c.repo.path.split(/[\\/]/).pop()} · ${c.checks.length} check(s)` : 'Repository and checks (not set)';
   $('#radar-run').hidden = !c.repo;
+  $('#landing-open').hidden = !c.repo;
   if (!$('#code-edit').open) {
     $('#code-repo').value = c.repo?.path || '';
     $('#code-base').value = c.repo?.base || '';
@@ -509,6 +560,59 @@ $('#radar-run').addEventListener('click', async () => {
     $('#radar').replaceChildren(...(r.conflicts.length ? r.conflicts.map((c) => el('li', {}, el('strong', { textContent: `⚠ ${c.files.join(', ')}` }), ` · ${c.a.agent} (${c.a.title}) and ${c.b.agent} (${c.b.title})`))
       : [el('li', { className: 'empty', textContent: `${r.branches.length} active branch(es), no overlapping changes.` })]));
   } catch (err) { showError(err); }
+});
+
+// ---- landing queue --------------------------------------------------------------------
+
+const LANDED = { landed: '✓ Landed', conflict: '⚠ Conflict, handed back', failed: '✗ Checks failed, handed back', removed: 'Taken out', skipped: 'Skipped' };
+let landingTimer;
+async function drawLanding() {
+  clearTimeout(landingTimer);
+  // The board does not redraw under an open dialog, so the tasks are read again here.
+  const [r, all] = await Promise.all([api('/api/landing?limit=10'), api('/api/tasks')]);
+  tasks = all;
+  const run = r.lastRun;
+  const target = r.target ? r.target.branch : 'the target';
+  $('#landing-state').textContent = r.running ? 'A run is going on: merging the queue in a scratch worktree and checking the result…'
+    : `${run ? `Last run ${ago(run.finishedAt || run.startedAt)}: ${run.stopped ? `stopped (${String(run.stopped).replace(/-/g, ' ')})` : `${run.landed} landed, ${run.conflicts + run.failed} handed back`}. ` : ''}${r.settings.mode === 'fast-forward' ? `Green work moves ${target} forward.` : `Green work goes to ${r.settings.branch}; ${target} stays as it is until you take it.`}${r.checks.length ? ` Checks: ${r.checks.join(', ')}.` : ' No checks are set, so only merge conflicts are caught.'}`;
+  $('#landing-take').hidden = !r.target?.take || Boolean(r.running);
+  $('#landing-take').textContent = r.target?.take ? `${r.target.waiting} commit(s) wait for ${target}:  ${r.target.take}` : '';
+  $('#landing-run').disabled = Boolean(r.running) || !r.queue.length;
+  const none = (text) => [el('li', { className: 'empty', textContent: text })];
+  const link = (id, title) => el('a', { href: '#', textContent: title, onclick: (e) => { e.preventDefault(); $('#landing-dialog').close(); openTask(id); } });
+  $('#landing-queue').replaceChildren(...(r.queue.length ? r.queue.map((q) => el('li', {}, el('span', { className: 'row' }, el('span', { className: 'grow' }, link(q.task, q.title), ' ', el('span', { className: 'm', textContent: `${q.agent || 'nobody'} · ${q.branch}` })),
+    el('button', { type: 'button', className: 'ghost inline-btn', textContent: 'Take out', disabled: Boolean(r.running), onclick: () => landingCall('DELETE', `/api/landing/${q.task}`) })))) : none('Nothing is waiting to land.')));
+  const queued = new Set(r.queue.map((q) => q.task));
+  const ready = tasks.filter((t) => t.status === 'done' && t.worktree && !queued.has(t.id) && t.landing?.status !== 'landed' && !(t.landing?.fixTask && tasks.some((f) => f.id === t.landing.fixTask))).slice(0, 20); // handed back: the fix lands instead
+  $('#landing-ready-box').hidden = !ready.length;
+  $('#landing-ready').replaceChildren(...ready.map((t) => el('li', {}, el('span', { className: 'row' }, el('span', { className: 'grow' }, link(t.id, t.title), ' ', el('span', { className: 'm', textContent: t.worktree.branch })),
+    el('button', { type: 'button', className: 'ghost inline-btn', textContent: 'Queue', onclick: () => landingCall('POST', '/api/landing', { task: t.id }) })))));
+  $('#landing-history').replaceChildren(...(r.history.length ? r.history.map((h) => el('li', {}, el('strong', { textContent: `${LANDED[h.status] || h.status} ` }), link(h.task, h.title), el('span', { className: 'm', textContent: ` ${ago(h.finishedAt)}${h.detail && h.status !== 'landed' ? ` · ${String(h.detail).split('\n')[0].slice(0, 200)}` : ''}` }))) : none('Nothing yet.')));
+  if (r.running && $('#landing-dialog').open) landingTimer = setTimeout(() => drawLanding().catch(landingError), 2000);
+  return r;
+}
+function landingError(err) { $('#landing-error').hidden = false; $('#landing-error').textContent = err.message; }
+async function landingCall(method, url, body) {
+  $('#landing-error').hidden = true;
+  try { await api(url, { method, body }); await drawLanding(); } catch (err) { landingError(err); }
+}
+$('#landing-open').addEventListener('click', () => { $('#landing-error').hidden = true; $('#landing-pairs-box').hidden = true; drawLanding().then(() => $('#landing-dialog').showModal(), showError); });
+$('#landing-dialog').addEventListener('close', () => { clearTimeout(landingTimer); if (pending) refresh(); });
+$('#landing-run').addEventListener('click', async () => {
+  $('#landing-run').disabled = true;
+  await landingCall('POST', '/api/landing/run', {});
+  // The run starts in its own process: look again soon, also when it is not visible yet.
+  landingTimer = setTimeout(() => drawLanding().catch(landingError), 1500);
+});
+$('#landing-forecast').addEventListener('click', async () => {
+  $('#landing-error').hidden = true;
+  $('#landing-forecast').disabled = true;
+  try {
+    const f = await api('/api/landing/forecast');
+    const title = (id) => f.branches.find((b) => (b.id || b.task) === id)?.title || tasks.find((t) => t.id === id)?.title || id;
+    $('#landing-pairs-box').hidden = false;
+    $('#landing-pairs').replaceChildren(el('li', { textContent: f.advice }), ...f.pairs.slice(0, 20).map((p) => el('li', {}, el('strong', { textContent: `${p.risk === 'high' ? '⚠ ' : ''}${p.kinds.join(', ')}: ` }), `${title(p.a?.id || p.a)} and ${title(p.b?.id || p.b)}`, el('span', { className: 'm', textContent: ` · first ${title(p.first.id)}, ${p.first.why}` }))));
+  } catch (err) { landingError(err); } finally { $('#landing-forecast').disabled = false; }
 });
 
 // ---- guard -------------------------------------------------------------------------
@@ -912,3 +1016,17 @@ loadConnections();
 setInterval(() => { if (!document.hidden) loadConnections(); }, 60000);
 
 loadWorkspaces().then(() => { connect(); return refresh(true); }).catch(showError);
+
+// Desktop app: a click on a notification opens that task, in its own workspace.
+window.agenthavenDesktop?.onOpenTask?.(async ({ workspace: ws, taskId }) => {
+  try {
+    if (ws && ws !== workspace) {
+      workspace = ws;
+      remember();
+      await loadWorkspaces(ws);
+      connect();
+      await refresh(true);
+    }
+    if (taskId) await openTask(taskId);
+  } catch (err) { showError(err); }
+});

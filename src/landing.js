@@ -156,7 +156,7 @@ function branchName(value, field) {
 // Human only: where green work goes. `branch` mode leaves it on the landing
 // branch for a person to take; `fast-forward` also moves the target branch.
 function setLanding(store, changes, actor) {
-  const data = store.read();
+  const data = store.view();
   if (!Store.isHuman(data, actor)) throw new ConflictError('only a human changes how work lands');
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw new ValidationError('give the settings to change: mode, branch, batch, auto');
   const next = { ...settingsOf(store) };
@@ -204,7 +204,7 @@ function verifiedSha(task) {
 function enqueue(store, id, { actor, branch } = {}) {
   const repo = repoOf(store);
   const task = store.getTask(id);
-  const data = store.read();
+  const data = store.view();
   const authority = Store.isAuthority(data, actor);
   if (task.status !== 'done') throw new ConflictError(`task is ${task.status}: only finished work lands (done, and approved when it needs review)`, task);
   if (task.assignee !== actor && !authority) throw new ConflictError(task.assignee ? `${task.assignee} did this task; they, the lead or a human land it` : 'only the lead or a human lands a task nobody holds', task);

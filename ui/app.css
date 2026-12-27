@@ -218,3 +218,27 @@ fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 10px}legend{
 #chain:not([hidden]){display:flex;align-items:center;gap:8px;overflow-x:auto;padding:6px;margin-bottom:10px;white-space:nowrap;color:var(--info);font-size:13px}
 #chain button{max-width:16rem;flex:none;overflow:hidden;text-overflow:ellipsis;border-color:var(--line);background:var(--panel);color:var(--ink)}
 #chain button:hover{border-color:var(--info)}
+
+.planbar{gap:6px;margin-bottom:10px}
+#forecast-table{border-collapse:collapse;width:100%;font-size:13px}
+#forecast-table th,#forecast-table td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}
+#forecast-table th:first-child,#forecast-table td:first-child{text-align:left}
+#forecast-table tr.best{background:var(--soft);font-weight:600}
+#forecast-notes{margin:0;padding-left:18px}
+#timeline-dialog{width:min(1100px,96vw)}
+.lanes{display:grid;gap:8px;max-height:60vh;overflow:auto}
+.lane{display:grid;grid-template-columns:minmax(80px,140px) 1fr;gap:8px;align-items:center}
+.lane .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.lane .track{position:relative;background:var(--soft);border-radius:6px}
+.lane .span{position:absolute;height:22px;min-width:6px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:11px;font-weight:600;line-height:20px;border-radius:5px;color:var(--ink);background:color-mix(in srgb,var(--p3) 25%,var(--panel));border:1px solid var(--p3)}
+.lane .span.clean{background:color-mix(in srgb,var(--ok) 25%,var(--panel));border-color:var(--ok)}
+.lane .span.corrected{background:color-mix(in srgb,var(--warn) 25%,var(--panel));border-color:var(--warn)}
+.lane .span.broke,.lane .span.expired{background:color-mix(in srgb,var(--bad) 22%,var(--panel));border-color:var(--bad)}
+.lane .span.busy{background:color-mix(in srgb,var(--info) 25%,var(--panel));border-color:var(--info);border-right-style:dashed}
+.lane.axis .track{background:none;height:16px}.lane.axis span{position:absolute;font-size:11px;color:var(--muted);white-space:nowrap}
+@media (max-width:600px){.lane{grid-template-columns:1fr;gap:2px}}
+
+#landing-dialog h3{font-size:13px;margin:6px 0 0}#landing-dialog .row{flex-wrap:wrap}
+#landing-queue{padding-left:20px;list-style:decimal}#landing-dialog li{overflow-wrap:anywhere}#landing-dialog li a{color:var(--ink);font-weight:600}#landing-queue li.empty{list-style:none;margin-left:-20px}
+#landing-dialog li .row{gap:6px}#landing-take{display:block;padding:8px 10px;background:var(--soft);border-radius:8px;overflow-wrap:anywhere}#landing-take[hidden]{display:none}
+.need-text{color:var(--bad);margin:0}

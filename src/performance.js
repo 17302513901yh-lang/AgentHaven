@@ -36,8 +36,8 @@ function areasOf(task) {
 }
 
 // Walks the log once and turns it into attempts: who held which task, how it ended.
-function attempts(data, archived = []) {
-  const tasks = new Map([...archived, ...data.tasks].map((t) => [t.id, t]));
+// With `open`, work that is still going on is in the list too, without an end.
+function attempts(data, archived = [], { open = false, tasks = new Map([...archived, ...data.tasks].map((t) => [t.id, t])) } = {}) {
   const held = new Map(); // task -> the attempt going on
   const last = new Map(); // task -> the attempt that finished it
   const holders = new Map(); // task -> everyone who held it
@@ -68,6 +68,7 @@ function attempts(data, archived = []) {
     else if (e.action === 'task.handoff') { end(id, 'passed on', e.at); if (d.to) start(id, d.to, e.at); }
     else if (e.action === 'task.updated' && Object.hasOwn(d, 'assignee')) { if (held.get(id)?.agent !== d.assignee) end(id, 'passed on', e.at); if (d.assignee) start(id, d.assignee, e.at); }
   }
+  if (open) for (const [id, a] of held) if (tasks.get(id)?.assignee === a.agent && tasks.get(id).status !== 'done') out.push(Object.assign(a, { how: 'busy', to: null }));
   for (const a of out) {
     const t = tasks.get(a.task);
     a.areas = t ? areasOf(t) : ['general'];
@@ -112,12 +113,13 @@ function row(list, score) {
   };
 }
 
-function load(store) {
+function load(store, { open } = {}) {
   const data = store.fresh();
   let archived = [];
   let note = null;
   try { archived = require('./archive').all(store); } catch (err) { note = err.code === 'DAMAGED' ? 'The archive could not be read; archived tasks count as "general" work.' : null; if (!note) throw err; }
-  return { data, list: attempts(data, archived), note };
+  const tasks = new Map([...archived, ...data.tasks].map((t) => [t.id, t]));
+  return { data, list: attempts(data, archived, { open, tasks }), note, tasks };
 }
 
 const NOTES = [
@@ -193,4 +195,4 @@ function match(store, id, { limit = 5 } = {}) {
     note: `A suggestion only: nothing was assigned and no agent was started. Hand over with handoff_task or let the agent claim it.${note ? ` ${note}` : ''}` };
 }
 
-module.exports = { report, match, attempts, areasOf, LIMITS, WORTH };
+module.exports = { report, match, attempts, areasOf, load, LIMITS, WORTH };

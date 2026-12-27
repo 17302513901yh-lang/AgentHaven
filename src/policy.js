@@ -46,7 +46,7 @@ function setPolicy(store, changes = {}, actor = 'you') {
   if (changes.staleHours !== undefined) next.staleHours = numberIn(changes.staleHours, 'staleHours', 8760);
   if (changes.archiveDays !== undefined) next.archiveDays = numberIn(changes.archiveDays, 'archiveDays', 3650);
   if (!Object.keys(next).length) throw new ValidationError('nothing to change: give dod, staleHours or archiveDays');
-  if (!Store.isHuman(store.read(), actor)) throw new ConflictError('only a human changes the board policy (Definition of Done, staleHours, archiveDays)');
+  if (!Store.isHuman(store.view(), actor)) throw new ConflictError('only a human changes the board policy (Definition of Done, staleHours, archiveDays)');
   store.setSettings(next, actor);
   if (findings.length) store.recordGuard(actor, findings, null);
   return getPolicy(store);
@@ -93,7 +93,7 @@ function install(StoreClass) {
   const updateTask = StoreClass.prototype.updateTask;
   StoreClass.prototype.updateTask = function updateTaskKeepingDod(id, opts = {}) {
     if (!opts || !Array.isArray(opts.criteria)) return updateTask.call(this, id, opts);
-    const data = this.read();
+    const data = this.view();
     const kept = (data.tasks.find((t) => t.id === id)?.criteria || []).filter((c) => c.dod).map((c) => c.text);
     if (!kept.length || Store.isHuman(data, opts.actor)) return updateTask.call(this, id, opts);
     return updateTask.call(this, id, { ...opts, criteria: withDod(kept, opts.criteria) });

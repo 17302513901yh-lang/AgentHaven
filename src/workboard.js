@@ -357,7 +357,7 @@ function applyCommand(store, raw) {
   let person = false;
   let trusted = false;
   try {
-    const data = store.read();
+    const data = store.view();
     person = Store.isHumanName(data, (raw.match(/^([^:\s]+)\s*:/) || [])[1]);
     trusted = person && data.settings.inboxHuman === true;
   } catch { /* unreadable: the line itself will report it */ }
@@ -435,7 +435,7 @@ function applyLine(store, raw) {
       }
       case 'approve': {
         // An approval "by you" in the record reads as a person's sign-off, and anyone can type "you:" here.
-        if (store.fileLine && Store.isHumanName(store.read(), actor)) throw new Error(`"${actor}" is a person, and a line in this file cannot prove who wrote it: approve in the dashboard instead. ${INBOX_HUMAN_HINT}`);
+        if (store.fileLine && Store.isHumanName(store.view(), actor)) throw new Error(`"${actor}" is a person, and a line in this file cannot prove who wrote it: approve in the dashboard instead. ${INBOX_HUMAN_HINT}`);
         const t = store.reviewTask(task(), { actor, approve: true, comment: after || undefined }); return { ok: true, message: `approved "${t.title}"` };
       }
       case 'reject': {

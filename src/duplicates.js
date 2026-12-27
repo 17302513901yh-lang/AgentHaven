@@ -185,13 +185,13 @@ function assertUnique(data, task) {
 
 // A new task, with the ones it looks like.
 function noted(store, task) {
-  const list = similar(store.read(), task);
+  const list = similar(store.view(), task);
   return list.length ? { ...task, similar: list, similarHint: HINT } : task;
 }
 
 // Who is working right now on something that looks like the task `actor` takes.
 function busy(store, task, actor) {
-  const list = similar(store.read(), task, { limit: 3, only: (t) => ACTIVE.includes(t.status) && t.assignee && t.assignee !== actor });
+  const list = similar(store.view(), task, { limit: 3, only: (t) => ACTIVE.includes(t.status) && t.assignee && t.assignee !== actor });
   return list.length ? { ...task, similarActive: list, similarHint: 'Another agent is on what may be the same work: ask them (send_message) before you start.' } : task;
 }
 

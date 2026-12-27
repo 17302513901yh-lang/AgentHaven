@@ -69,7 +69,7 @@ function clean(hook, i) {
 function set(store, hooks, actor = 'you') {
   if (!Array.isArray(hooks)) throw new ValidationError('webhooks must be a list');
   if (hooks.length > LIMITS.hooks) throw new ValidationError(`at most ${LIMITS.hooks} webhooks`);
-  const data = store.read();
+  const data = store.view();
   if (!Store.isHuman(data, actor)) throw new ConflictError('only a human sets webhooks: they send board activity outside AgentHaven');
   const old = Array.isArray(data.settings.webhooks) ? data.settings.webhooks : [];
   const made = [];
@@ -190,7 +190,7 @@ function start(store, { onError = () => {}, intervalMs = 1000, send = post, time
     looks += 1;
     if (m === lastMtime && looks % 10) return;
     lastMtime = m;
-    const data = store.read();
+    const data = store.view();
     const hooks = Array.isArray(data.settings.webhooks) ? data.settings.webhooks.filter((x) => x && x.enabled !== false && x.secret) : [];
     if (cursor === null) {
       try { cursor = Number(JSON.parse(fs.readFileSync(cursorFile, 'utf8')).seq); } catch { cursor = NaN; }

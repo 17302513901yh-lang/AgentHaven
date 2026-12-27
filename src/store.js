@@ -222,6 +222,11 @@ function patient(fn, ms = 2000) {
   }
 }
 
+function freeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freeze); }
+  return value;
+}
+
 class Store {
   constructor({ dataDir = defaultDataDir(), workspace = 'default', leaseMs = LEASE_MS, now = () => Date.now() } = {}) {
     if (!WORKSPACE_RE.test(workspace)) throw new ValidationError('invalid workspace name');
@@ -258,6 +263,22 @@ class Store {
     data.seq ??= data.log.length;
     data.log.forEach((e, i) => { e.seq ??= i + 1; });
     data.tasks.forEach(upgradeTask);
+    return data;
+  }
+
+  // The same as `read`, for callers that only look: as long as the file did not
+  // change, they share one parsed copy instead of parsing it again (one MCP call
+  // looks up to six times). Never change what this returns; a change goes through
+  // `withLock`, which always reads the file itself. With AGENTHAVEN_FREEZE=1 the
+  // copy is frozen, so a test run shows any caller that breaks this.
+  view() {
+    if (this.fileLine) return this.read(); // its context differs per line
+    const stamp = Store.stamp(this.file);
+    if (stamp !== null && this.shared?.stamp === stamp) return this.shared.data;
+    const data = this.read();
+    if (process.env.AGENTHAVEN_FREEZE === '1') freeze(data);
+    // Written in between? Then nobody knows which version this is: use it once, keep nothing.
+    this.shared = stamp !== null && Store.stamp(this.file) === stamp ? { stamp, data } : null;
     return data;
   }
 
@@ -449,10 +470,10 @@ class Store {
 
   // Fresh state with expired leases released (takes the lock only when needed).
   fresh() {
-    const data = this.read();
+    const data = this.view();
     if (!this.hasExpired(data)) return data;
     this.withLock(() => {});
-    return this.read();
+    return this.view();
   }
 
   // Marks an agent as alive and renews the leases of the tasks it is doing.
@@ -1377,7 +1398,7 @@ class Store {
   // Quarantined notes (flagged by Guard) stay hidden from agents until a human releases them.
   listNotes({ query, includeQuarantined = false } = {}) {
     const q = query && query.toLowerCase();
-    return this.read().notes.filter((n) => (includeQuarantined || !n.quarantined) && (!q || `${n.title}\n${n.body}\n${n.tags.join(' ')}`.toLowerCase().includes(q)));
+    return this.view().notes.filter((n) => (includeQuarantined || !n.quarantined) && (!q || `${n.title}\n${n.body}\n${n.tags.join(' ')}`.toLowerCase().includes(q)));
   }
 
   addNote({ title, body, tags, actor, quarantine }) {
@@ -1451,7 +1472,7 @@ class Store {
   }
 
   activity({ limit = 50 } = {}) {
-    return this.read().log.slice(-Math.min(Math.max(1, limit), 500)).reverse();
+    return this.view().log.slice(-Math.min(Math.max(1, limit), 500)).reverse();
   }
 
   // Cursor-based feed: everything after `since`, oldest first.
@@ -1462,7 +1483,7 @@ class Store {
     return { events: items, cursor: items.length ? items[items.length - 1].seq : Math.max(Number(since) || 0, 0), latest: data.seq };
   }
 
-  getSettings() { return this.read().settings; }
+  getSettings() { return this.view().settings; }
 
   setSettings(changes, actor = 'you') {
     return this.withLock((data) => {
