@@ -28,7 +28,7 @@ contributors; comment on the issue before you start.
 
 - [x] **Approvals queue** in the dashboard: reviews, questions to humans, escalations, budgets and quarantined notes in one list, operated from the keyboard (*Waiting for you*).
 - [ ] **Review with the diff**: the task's real git diff, the check receipt and the scope result side by side, with approve or send back.
-- [ ] **Notifications** ([#20](https://github.com/laaielichter/AgentHaven/issues/20)): desktop notifications and a tray badge when an agent asks a human, a review is ready or a task escalates.
+- [x] **Notifications** ([#20](https://github.com/laaielichter/AgentHaven/issues/20)): desktop notifications and a tray badge when an agent asks a human, a review is ready or a task escalates.
 - [ ] **Questions in the client** (MCP elicitation): a question for humans, or a budget raise, appears as a form in Claude, Cursor or VS Code.
 - [x] **Live updates for agents**: the board as MCP resources with update notifications, so agents react to their inbox instead of polling (0.9).
 
