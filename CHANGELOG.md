@@ -19,6 +19,7 @@ and the installers are on the [Releases page](https://github.com/laaielichter/Ag
 - **Another website can no longer make your browser call the local API with a GET request,** which could mark your inbox as read. Thanks to @jdotc1! (#173)
 - **"Share as files" in the dashboard refuses a folder that another workspace already shares,** like `agenthaven link` does. Thanks to @abhicodes-007! (#279, #281)
 - **`agenthaven checks` with a misspelled `--workspace` refuses** instead of saving the checks in a new workspace. Thanks to @tony88pisa! (#261, #267, #322)
+- **A load test** (`node bench/load.js`): 1 to 1,000 simulated agents over up to 50 competing processes, with nothing lost and nothing done twice, also when a process is killed. A small round runs with every `npm test`.
 - **A competition study, a list of 150 failure scenarios and reproducible benchmarks** ([COMPETITION.md](COMPETITION.md), [BENCHMARKS.md](BENCHMARKS.md)), negative results included. (#326)
 
 ## 0.10.3

@@ -6,6 +6,7 @@ Synthetic data, no model calls. The tables below were measured on 26 December 20
 
 ```sh
 node bench/coordination.js   # scheduling, latency and context size
+node bench/load.js           # 1 to 1,000 simulated agents on one board; add kill to stop a process halfway
 node bench/match.js          # how often match_agents suggests the best agent
 node bench/calls.js          # MCP calls on a large board, with a write before each one
 node --test test/schedule.test.js test/resume.test.js test/duplicates.test.js test/store-contention.test.js
@@ -75,6 +76,21 @@ Six processes that add the same task at once with `unique`: added once, five ref
 
 With few results the suggestion is a guess, and the answer says so. Real agents were not measured.
 
-## Many writers
+## Many agents on one board
 
-Eight processes that each write 20 notes to one workspace: 160 saved, none lost, none refused. This is a test, not a guarantee for hundreds of writers.
+`node bench/load.js`: simulated agents take a task, report progress and finish it until the board is empty. They are spread over real processes that compete for one workspace file; within a process they take turns, so "1,000 agents" means 1,000 names over 8 processes. No model calls. Linux x64, Node 22.24.0, 2 cores, 27 December 2026, one run per row, ms as p50 / p95 / p99.
+
+| Agents | Processes | Tasks | Tasks per second | Claim | Report progress | Finish |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1 | 400 | 54 | 6 / 8 / 10 | 6 / 8 / 9 | 4 / 6 / 7 |
+| 10 | 8 | 400 | 52 | 24 / 180 / 324 | 22 / 162 / 368 | 21 / 169 / 299 |
+| 100 | 8 | 400 | 46 | 23 / 196 / 368 | 22 / 223 / 379 | 21 / 208 / 366 |
+| 1,000 | 8 | 400 | 24 | 40 / 189 / 292 | 25 / 200 / 356 | 22 / 207 / 347 |
+| 50 | 50 | 400 | 38 | 243 / 1408 / 2724 | 218 / 1279 / 1929 | 207 / 1233 / 1611 |
+| 100 | 8 | 1,500 | 16 | 110 / 466 / 747 | 106 / 412 / 650 | 101 / 451 / 783 |
+
+In every row: no task done twice, no task claimed twice, no lost update, no write refused. With one of 8 processes killed halfway (100 agents, 400 tasks) the others finished the rest, and the task the killed process held stayed claimed until its lease ends.
+
+What this shows and what it does not: one board does about 50 tasks per second on this machine however many agents there are, because every change writes the whole file, one at a time. More processes only wait longer, and a larger board makes every write slower. Real agents spend minutes per task, so this is rarely the limit; a load generator reaches it at once. Not measured: network drives, Windows and macOS timings, days of running, 100,000 stored tasks.
+
+Eight processes that each write 20 notes to one workspace: 160 saved, none lost, none refused (`test/store-contention.test.js`).
