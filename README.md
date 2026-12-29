@@ -466,4 +466,4 @@ Thanks to everyone who has contributed: [@jdotc1](https://github.com/jdotc1), [@
 
 ## License
 
-MIT — see [LICENSE](LICENSE). AgentHaven is made by [laaielichter](https://github.com/laaielichter).
+MIT — see [LICENSE](LICENSE). Everything in AgentHaven is free: no paid version, no account and no paid service needed. AgentHaven is made by [laaielichter](https://github.com/laaielichter).

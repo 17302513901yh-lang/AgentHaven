@@ -123,5 +123,6 @@ AGENTHAVEN {"status":"done","criteria":[1,2],"summary":"what changed","verified"
 ## What it does not do
 
 It does not run models, and it does not share or resell a subscription: you need the agent
-program and an account for it. Runs live on this computer; when it sleeps, they wait. A run
+program, and whatever that program asks for. AgentHaven itself is free, all of it, and never needs
+a paid account: programs such as OpenCode also run with a free model on your own computer. Runs live on this computer; when it sleeps, they wait. A run
 whose process died shows as *cut off* and its task goes back to the board with the branch kept.
