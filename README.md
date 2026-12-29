@@ -233,7 +233,7 @@ task_f6546156eb63  P2  todo     -             Docs for the retry  [not ready: wa
 - **`agenthaven brief`**: what changed on the board since your last brief, the tasks you hold, what is ready for your skills and which questions and reviews wait for you.
 - **`agenthaven task search <words>`**: looks in titles, descriptions, criteria, comments, handoffs, questions, answers and notes, ranked, with a snippet of the place that matched.
 - **`agenthaven doctor`**: checks the lock, the workspace file and its backup, expired claims, dead references, reservations, the archive, worktrees, the linked folder, the plugin files and the agent apps. Every finding has a fix line; `--fix` does the safe ones.
-- **`agenthaven export` and `import`**: `export --format json|jsonl|markdown --out file` backs a board up (or prints it for people); `import <file> --merge|--replace --dry-run` reads it back. An import is treated as untrusted: every record is validated, Guard runs on every text, and agents, the lead, check commands and webhooks are never imported.
+- **`agenthaven export` and `import`**: `export --format json|jsonl|markdown --out file` backs a board up (or prints it for people). Create the destination folder before using `--out`. `import <file> --merge|--replace --dry-run` reads it back. An import is treated as untrusted: every record is validated, Guard runs on every text, and agents, the lead, check commands and webhooks are never imported.
 - **`agenthaven templates`**: a person saves a template (`agenthaven templates set bug --criteria "regression test added; changelog updated" --priority 1 --review`), and agents use it with `agenthaven task create --template bug` or `create_task { template: "bug" }`.
 
 ## Landing: from "done" to merged

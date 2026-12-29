@@ -248,3 +248,14 @@ test('export writes a backup file; import reads it back, with a dry run first', 
   assert.match(refused.stderr, /the import was refused, nothing changed\. task_x1: depends on task_nope/);
   assert.equal(run('import', bad, '--merge', '--replace').status, 2);
 });
+
+test('export identifies a missing destination folder without leaking the temporary name', () => {
+  const { home, run } = fixture();
+  const folder = path.join(home, 'missing backups');
+  const result = run('export', '--out', path.join(folder, 'board.json'));
+  assert.equal(result.status, 1);
+  assert.ok(result.stderr.includes(folder));
+  assert.match(result.stderr, /folder .*does not exist/i);
+  assert.doesNotMatch(result.stderr, /ENOENT|\.tmp|\n\s+at /);
+  assert.equal(fs.existsSync(folder), false);
+});
