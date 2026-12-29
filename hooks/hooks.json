@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "name": "agenthaven-brief", "type": "command", "command": "node \"${extensionPath}/bin/agenthaven.js\" hook gemini-session-start --agent gemini-cli", "timeout": 10000 }] }
+    ],
+    "BeforeTool": [
+      { "matcher": "^(write_file|replace)$", "hooks": [{ "name": "agenthaven-file-claims", "type": "command", "command": "node \"${extensionPath}/bin/agenthaven.js\" hook gemini-before-tool --agent gemini-cli", "timeout": 10000 }] }
+    ],
+    "AfterAgent": [
+      { "hooks": [{ "name": "agenthaven-progress", "type": "command", "command": "node \"${extensionPath}/bin/agenthaven.js\" hook gemini-after-agent --agent gemini-cli", "timeout": 10000 }] }
+    ]
+  }
+}
