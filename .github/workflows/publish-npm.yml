@@ -19,6 +19,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # npm trusted publishing and provenance
+      actions: write # to start mcp-registry.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,3 +58,8 @@ jobs:
             cat publish.log
             exit 1
           fi
+      - name: List the new version in the MCP Registry
+        if: steps.npm.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run mcp-registry.yml --repo "$GITHUB_REPOSITORY" --ref main

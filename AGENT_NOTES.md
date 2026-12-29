@@ -53,7 +53,7 @@
 - Plugin inside the packaged app runs through the app exe with `ELECTRON_RUN_AS_NODE=1`, hence `asar: false`.
 - Updates require `version` (optimistic concurrency) → HTTP 409 / MCP `isError`.
 - Signing: separate `WIN_*` / `MAC_*` secrets (one CSC_LINK can't serve both). macOS auto-update needs the `zip` target and a signed+notarized build.
-- npm: `.github/workflows/publish-npm.yml` publishes the CLI and MCP server (`bin`, `src`, `ui`, `examples`) with trusted publishing when main holds a version npm lacks; without the npm setup it warns and stays green. The desktop app is not in the npm package, so the workflow takes the dependencies out of `package.json` first: `src/` and `bin/` must never need a package.
+- npm: `.github/workflows/publish-npm.yml` publishes the CLI and MCP server (`bin`, `src`, `ui`, `examples`) with trusted publishing when main holds a version npm lacks; without the npm setup it warns and stays green. The desktop app is not in the npm package, so the workflow takes the dependencies out of `package.json` first: `src/` and `bin/` must never need a package. After publishing it starts `mcp-registry.yml`, which lists the version in the MCP Registry.
 - Merging a raised version to main releases it, on npm and on GitHub: CI makes the tag and a draft with the installers and starts `.github/workflows/publish-release.yml` (also by hand: input `tag`, default the package.json version), which publishes it after checking for `latest.yml`, `latest-mac.yml`, `.exe` and `.dmg`, and deletes older unpublished drafts (tags are kept).
 
 ## Conventions

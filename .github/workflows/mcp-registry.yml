@@ -1,7 +1,7 @@
 name: MCP Registry
 
 # Lists AgentHaven in the official MCP Registry (registry.modelcontextprotocol.io).
-# Run it by hand after a new version is on npm: Actions > MCP Registry > Run workflow.
+# publish-npm.yml starts it after each new version. By hand: Actions > MCP Registry > Run workflow.
 # GitHub proves who owns the io.github.laaielichter namespace, so no login or token is needed.
 on:
   workflow_dispatch:
@@ -38,8 +38,12 @@ jobs:
       - name: Check that this version is on npm
         run: |
           version=$(node -p 'require("./package.json").version')
-          published=$(npm view "agenthaven@${version}" version 2>/dev/null || true)
-          if [ "${published}" != "${version}" ]; then
+          # A version that was just published can take a few minutes to show up.
+          for i in $(seq 20); do
+            if [ "$(npm view "agenthaven@${version}" version 2>/dev/null)" = "${version}" ]; then found=1; break; fi
+            sleep 15
+          done
+          if [ -z "${found:-}" ]; then
             echo "agenthaven@${version} is not on npm yet. The npm workflow publishes it first."; exit 1
           fi
           echo "agenthaven@${version} is on npm"
