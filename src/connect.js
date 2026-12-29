@@ -34,6 +34,7 @@ function clients({ home = os.homedir(), platform = process.platform, env = proce
     vscode: { label: 'VS Code (Copilot)', agent: 'copilot', file: path.join(codeUser, 'mcp.json'), detect: [codeUser], key: 'servers', stdioType: true },
     windsurf: { label: 'Windsurf', agent: 'windsurf', file: path.join(home, '.codeium', 'windsurf', 'mcp_config.json'), detect: [path.join(home, '.codeium', 'windsurf')] },
     gemini: { label: 'Gemini CLI', agent: 'gemini', file: path.join(home, '.gemini', 'settings.json'), detect: [path.join(home, '.gemini')] },
+    qwen: { label: 'Qwen Code', agent: 'qwen', file: path.join(home, '.qwen', 'settings.json'), detect: [path.join(home, '.qwen')] },
     codex: { label: 'Codex', agent: 'codex', file: path.join(codexHome, 'config.toml'), detect: [codexHome], format: 'toml' },
     lmstudio: { label: 'LM Studio', agent: 'lmstudio', file: path.join(home, '.lmstudio', 'mcp.json'), detect: [path.join(home, '.lmstudio')] },
 

@@ -63,6 +63,28 @@ Check the connection and discovered prompts with `/mcp`. According to the
 Gemini CLI can invoke discovered MCP prompts by name. For example, use `/next`
 if it appears under AgentHaven's prompts.
 
+## Qwen Code
+
+Run `agenthaven connect qwen` to write the user-level MCP configuration to
+`~/.qwen/settings.json` (preserving other settings and servers). To configure
+it manually, merge this entry into the existing `mcpServers` object:
+
+```json
+{
+  "mcpServers": {
+    "agenthaven": {
+      "command": "npx",
+      "args": ["-y", "agenthaven@latest", "mcp", "--agent", "qwen"]
+    }
+  }
+}
+```
+
+Use `qwen mcp list` or restart Qwen Code and check `/mcp`. Qwen Code's own
+MCP policies still apply; see the [Qwen Code MCP guide](https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/).
+AgentHaven changes only the user-level entry. To remove it, run
+`agenthaven connect --off qwen`.
+
 ## Cursor
 
 Use `~/.cursor/mcp.json` for all projects or `.cursor/mcp.json` in a specific project.
