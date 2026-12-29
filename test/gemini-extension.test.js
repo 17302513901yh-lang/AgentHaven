@@ -10,9 +10,11 @@ const { reserve } = require('../src/reservations');
 const pkg = require('../package.json');
 
 const root = path.join(__dirname, '..');
-const manifest = require('../gemini-extension.json');
-const hookConfig = require('../hooks/hooks.json').hooks;
-const projectFile = (file) => file.replace('${extensionPath}', root);
+const builder = path.join(root, 'scripts', 'gemini-extension.js');
+
+function stageExtension(folder, cwd) {
+  return spawnSync(process.execPath, [builder, folder], { cwd, encoding: 'utf8', timeout: 10000 });
+}
 
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-gemini-'));
@@ -20,6 +22,12 @@ function fixture(t) {
   const dataDir = path.join(dir, 'board');
   const project = path.join(dir, 'workspace with spaces');
   fs.mkdirSync(project);
+  const extension = path.join(dir, 'extension with spaces');
+  const build = stageExtension(extension, project);
+  assert.equal(build.status, 0, build.stderr);
+  const manifest = JSON.parse(fs.readFileSync(path.join(extension, 'gemini-extension.json'), 'utf8'));
+  const hookConfig = JSON.parse(fs.readFileSync(path.join(extension, 'hooks', 'hooks.json'), 'utf8')).hooks;
+  const projectFile = (file) => file.replace('${extensionPath}', extension);
   const s = new Store({ dataDir });
   const env = { ...process.env, AGENTHAVEN_HOME: dataDir, AGENTHAVEN_WORKSPACE: 'default', GEMINI_PROJECT_DIR: project };
   const hook = (event, input = '') => {
@@ -35,14 +43,21 @@ function fixture(t) {
     assert.equal(res.status, 0, res.stderr);
     return JSON.parse(res.stdout);
   };
-  return { s, project, env, hook };
+  return { s, project, env, hook, extension, manifest, hookConfig, projectFile };
 }
 
 test('Gemini extension manifest, context and MCP tool discovery', (t) => {
-  const { project, env } = fixture(t);
+  const { project, env, extension, manifest, hookConfig, projectFile } = fixture(t);
+  assert.equal(fs.existsSync(path.join(root, 'hooks', 'hooks.json')), false, 'Claude Code must not load Gemini hooks');
+  assert.equal(fs.existsSync(path.join(root, 'gemini-extension.json')), false, 'the repository is not a Gemini extension root');
+  assert.deepEqual(fs.readdirSync(extension).sort(), [
+    'GEMINI.md', 'LICENSE', 'bin', 'gemini-extension.json', 'hooks', 'package.json', 'src', 'ui',
+  ].sort());
+  assert.deepEqual(fs.readFileSync(path.join(extension, 'LICENSE')), fs.readFileSync(path.join(root, 'LICENSE')));
+  assert.deepEqual(fs.readFileSync(path.join(extension, 'package.json')), fs.readFileSync(path.join(root, 'package.json')));
   assert.equal(manifest.name, 'agenthaven');
   assert.equal(manifest.version, pkg.version);
-  assert.ok(fs.readFileSync(path.join(root, manifest.contextFileName), 'utf8').includes('claim=true'));
+  assert.ok(fs.readFileSync(path.join(extension, manifest.contextFileName), 'utf8').includes('claim=true'));
   const server = manifest.mcpServers.agenthaven;
   assert.equal(server.command, 'node');
   assert.deepEqual(server.args.slice(1), ['mcp', '--agent', 'gemini-cli']);
@@ -57,6 +72,23 @@ test('Gemini extension manifest, context and MCP tool discovery', (t) => {
   assert.equal(res.status, 0, res.stderr);
   const responses = res.stdout.trim().split('\n').map(JSON.parse);
   assert.ok(responses.find((r) => r.id === 2).result.tools.some((tool) => tool.name === 'next_task'));
+});
+
+test('Gemini extension builder rejects existing and nested source destinations', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-gemini-build-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const existing = path.join(dir, 'existing');
+  fs.mkdirSync(existing);
+  const sentinel = path.join(existing, 'keep.txt');
+  fs.writeFileSync(sentinel, 'unchanged');
+  const build = stageExtension(existing, dir);
+  assert.notEqual(build.status, 0);
+  assert.deepEqual(fs.readdirSync(existing), ['keep.txt']);
+  assert.equal(fs.readFileSync(sentinel, 'utf8'), 'unchanged');
+
+  const nested = path.join(root, 'src', path.basename(dir));
+  assert.notEqual(stageExtension(nested, dir).status, 0);
+  assert.equal(fs.existsSync(nested), false);
 });
 
 test('Gemini BeforeTool refuses both write tools on another agent claim and reservation', (t) => {

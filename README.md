@@ -54,10 +54,10 @@ On Claude Code before 2.1.275, use `/plugin marketplace add laaielichter/AgentHa
 **Gemini CLI: install the extension** (MCP tools, board context and three hooks):
 
 ```sh
-gemini extensions install https://github.com/laaielichter/AgentHaven
+gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension
 ```
 
-Restart Gemini CLI and ask it to take the next task. See [the Gemini CLI extension](#the-gemini-cli-extension).
+Once the release publishes the dedicated extension branch, restart Gemini CLI and ask it to take the next task. To test from a checkout before that branch exists, see [the Gemini CLI extension](#the-gemini-cli-extension).
 
 **Any other MCP client** (Codex, Cursor, VS Code, Zed, …) runs the same plugin with `npx`:
 
@@ -256,7 +256,14 @@ The hooks fail open: if AgentHaven cannot answer, Claude Code carries on as if t
 
 ## The Gemini CLI extension
 
-Install with `gemini extensions install https://github.com/laaielichter/AgentHaven` (Node.js 20 or later), or run `gemini extensions install .` from a local checkout. Restart Gemini CLI, then use `gemini mcp list` to check the AgentHaven server. Review the extension trust prompt before enabling its hooks. No other server or model configuration is required by AgentHaven.
+Install from the dedicated release branch with `gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension` (Node.js 20 or later), once that branch has been published. For a local checkout, build the separate extension directory first:
+
+```sh
+node scripts/gemini-extension.js ../agenthaven-gemini-extension
+gemini extensions install ../agenthaven-gemini-extension
+```
+
+Choose a new output directory each time; the builder refuses an existing directory. Do not install the repository root as a Gemini extension: it is the Claude Code plugin root, and Gemini's hooks must stay separate from it. Restart Gemini CLI, then use `gemini mcp list` to check the AgentHaven server. Review the extension trust prompt before enabling its hooks. No other server or model configuration is required by AgentHaven.
 
 | Part | What it does |
 |---|---|

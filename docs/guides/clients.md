@@ -48,8 +48,10 @@ board status. See the [Codex MCP documentation](https://learn.chatgpt.com/docs/e
 For MCP tools, board context and file-claim/progress hooks, install the extension:
 
 ```sh
-gemini extensions install https://github.com/laaielichter/AgentHaven
+gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension
 ```
+
+This command uses the dedicated release branch once it is published. For a local checkout, stage the separate extension with `node scripts/gemini-extension.js ../agenthaven-gemini-extension`, then run `gemini extensions install ../agenthaven-gemini-extension` (use a new output directory).
 
 See [The Gemini CLI extension](../../README.md#the-gemini-cli-extension) for setup, including removing an older manually configured server before using the extension. If you only want MCP tools (no hooks), add the server under `mcpServers` in `~/.gemini/settings.json`.
 
