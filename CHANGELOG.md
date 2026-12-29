@@ -6,6 +6,8 @@ and the installers are on the [Releases page](https://github.com/laaielichter/Ag
 ## 0.13.0
 
 - **A Gemini CLI extension** with the MCP server, board context and three hooks: Gemini gets a briefing at the start, cannot edit a file that another agent holds, and is asked for progress before its lease ends. Install it with `gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension`. Thanks to @LeORM96! ([#342](https://github.com/laaielichter/AgentHaven/pull/342))
+- **One-click Connect for Qwen Code**: the desktop app, *Connect agents* and `agenthaven connect qwen` add the board to Qwen Code and keep every other setting. Thanks to @LeORM96! ([#409](https://github.com/laaielichter/AgentHaven/pull/409))
+- **`agenthaven export` names the folder that does not exist** instead of a temporary file. Thanks to @ame-ml-ai! ([#410](https://github.com/laaielichter/AgentHaven/pull/410))
 
 ## 0.12.0
 
