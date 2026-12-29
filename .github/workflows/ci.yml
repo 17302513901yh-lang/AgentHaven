@@ -24,7 +24,9 @@ jobs:
           - { os: ubuntu-latest, node: 22 }
           - { os: ubuntu-latest, node: 24 }
           - { os: windows-latest, node: 22 }
-          - { os: macos-latest, node: 22 }
+          # An Intel Mac: GitHub is often short of Apple-chip runners, and these tests are about
+          # Node.js and the Mac file system. The app itself is still built on an Apple chip below.
+          - { os: macos-26-intel, node: 22 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
