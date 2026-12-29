@@ -135,6 +135,8 @@ agenthaven run task_3f9a                      # the one that fits best takes it;
 agenthaven runner auto=on reviewer=auto       # ready tasks start by themselves, another agent reviews
 ```
 
+If the name you pass to `--workspace` is unknown, `runner`, `run`, `runs` and `diff` list the existing workspaces and exit without creating a new one.
+
 | Red goes back to the agent, green goes on | Click a line, say what is wrong |
 |---|---|
 | <img src="docs/assets/agent.png" alt="The Agent tab of a task: codex got a failing test back, fixed the cause and handed the work in for review" width="430"> | <img src="docs/assets/changes.png" alt="The Changes tab of a task: a diff with a remark on a line and a button to send the work back" width="430"> |
