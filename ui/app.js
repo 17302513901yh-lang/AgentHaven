@@ -68,6 +68,7 @@ function card(task) {
     task.assignee ? el('span', { className: 'who' }, el('span', { className: `dot ${presenceOf(task.assignee)}` }), task.assignee) : null,
     waiting ? el('span', { className: 'tag warn', title: `Starts after ${task.waitingOn.join(', ')}`, textContent: `🔒 ${task.waitingOn.length}` }) : null,
     task.criteria.length ? el('span', { className: `tag ${open ? '' : 'ok'}`, title: 'Acceptance criteria', textContent: `✓ ${task.criteria.length - open}/${task.criteria.length}` }) : null,
+    runCardTag(task),
     task.review ? el('span', { className: 'tag info', title: 'Needs review by someone else', textContent: 'review' }) : null,
     task.comments ? el('span', { className: 'tag', title: 'Comments', textContent: `💬 ${task.comments}` }) : null,
     task.openQuestions ? el('span', { className: 'tag warn', title: 'Open questions', textContent: `❓ ${task.openQuestions}` }) : null,
@@ -171,6 +172,7 @@ async function render() {
   renderChain(stats.dependencyChain);
   renderTeam(stats);
   await renderInbox();
+  await loadRuns();
   renderAgents();
   $('#board').replaceChildren(...STATUSES.map(column));
   $('#onboarding').hidden = tasks.length > 0 || activity.length > 0;
@@ -216,6 +218,7 @@ setInterval(() => { if (!document.querySelector('dialog[open]')) refresh(); }, 3
 function selectTab(name) {
   $$('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
   $$('.tab').forEach((p) => { p.hidden = p.dataset.panel !== name; });
+  tabOpened(name);
 }
 $$('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => selectTab(b.dataset.tab)));
 
@@ -317,6 +320,7 @@ function fillDialog(task) {
   if (task.reviewedBy) history.push({ at: task.updatedAt, text: `Approved by ${task.reviewedBy}` });
   $('#dlg-history').replaceChildren(...history.map((h) => el('li', {}, el('span', { className: 'm', textContent: ago(h.at) }), el('div', { className: 'body', textContent: h.text }))));
 
+  for (const tab of ['agent', 'changes']) $(`.tabs [data-tab=${tab}]`).hidden = isNew;
   $('#dlg-delete').hidden = isNew;
   $('#dlg-approve').hidden = task.status !== 'review';
   $('#dlg-reject').hidden = task.status !== 'review';
@@ -342,13 +346,13 @@ async function toggleCriterion(i, done) {
   } catch (err) { showError(err); renderCriteria(); }
 }
 
-async function openTask(id) {
+async function openTask(id, tab = 'details') {
   try {
     editing = id ? await api(`/api/tasks/${id}`) : { title: $('#task-title').value, priority: Number($('#task-priority').value) };
   } catch (err) { showError(err); return; }
   fillDialog(editing);
-  selectTab('details');
-  $('#task-dialog').showModal();
+  if (!$('#task-dialog').open) $('#task-dialog').showModal();
+  selectTab(tab);
 }
 
 function formBody(f) {
@@ -426,9 +430,9 @@ $('#dlg-resolve').addEventListener('click', () => {
 });
 $('#dlg-approve').addEventListener('click', () => act(() => api(`/api/tasks/${editing.id}/review`, { method: 'POST', body: { approve: true } })).then((ok) => ok && $('#task-dialog').close()));
 $('#dlg-reject').addEventListener('click', () => {
-  const comment = $('#comment-new').value.trim() || prompt('What must change?');
-  if (!comment) return;
-  act(() => api(`/api/tasks/${editing.id}/review`, { method: 'POST', body: { approve: false, comment } })).then((ok) => { if (ok) { $('#comment-new').value = ''; $('#task-dialog').close(); } });
+  const comment = $('#comment-new').value.trim() || (remarks.length ? '' : prompt('What must change?'));
+  if (!comment && !remarks.length) return;
+  act(() => api(`/api/tasks/${editing.id}/review`, { method: 'POST', body: { approve: false, comment, remarks } })).then((ok) => { if (ok) { $('#comment-new').value = ''; $('#task-dialog').close(); } });
 });
 const closeTask = () => $('#task-dialog').close();
 $('#dlg-cancel').addEventListener('click', closeTask);
@@ -663,7 +667,7 @@ function renderTeam(s) {
 }
 
 // Decisions: one entry per task, most urgent first, each decided where it is shown.
-const NEED = { budget: '💰 Budget', question: '❓ Question', review: '👀 Review', escalation: '⚠ Escalated', landing: '🛬 Landing queue', quarantine: '🛡 Quarantined note' };
+const NEED = { budget: '💰 Budget', question: '❓ Question', review: '👀 Review', escalation: '⚠ Escalated', landing: '🛬 Landing queue', quarantine: '🛡 Quarantined note', run: '▶ Agent gave up' };
 const openLink = (t) => el('a', { href: '#', textContent: t.title, onclick: (e) => { e.preventDefault(); openTask(t.id); } });
 function needView(d, n) {
   const t = d.task;
@@ -687,9 +691,10 @@ function needView(d, n) {
     if (n.verification) parts.push(el('span', { className: 'm', textContent: `Verified: ${n.verification}` }));
     const facts = [n.checks ? `Checks ${n.checks}` : null, n.protectedPaths.length ? `Protected: ${n.protectedPaths.join(', ')}` : null, n.cannotApproveYet ? `Cannot be approved yet: ${n.cannotApproveYet}` : null].filter(Boolean);
     if (facts.length) parts.push(el('span', { className: 'm', textContent: facts.join(' · ') }));
-    parts.push(el('span', { className: 'row' }, el('button', { type: 'button', className: 'ok', textContent: 'Approve', disabled: Boolean(n.cannotApproveYet), onclick: () => post(`/api/tasks/${t.id}/review`, { approve: true }) }),
+    parts.push(el('span', { className: 'row' }, el('button', { type: 'button', className: 'ghost', textContent: 'See changes', onclick: () => openTask(t.id, 'changes') }), el('button', { type: 'button', className: 'ok', textContent: 'Approve', disabled: Boolean(n.cannotApproveYet), onclick: () => post(`/api/tasks/${t.id}/review`, { approve: true }) }),
       field('What has to change', 'Send back', (v) => post(`/api/tasks/${t.id}/review`, { approve: false, comment: v }))));
   }
+  if (n.kind === 'run') parts.push(el('span', { className: 'row' }, el('button', { type: 'button', textContent: 'Look and go on', onclick: () => openTask(t.id, 'agent') })));
   if (n.kind === 'escalation') parts.push(el('span', { className: 'row' }, field('What you decided', 'Resolve', (v) => post(`/api/tasks/${t.id}/resolve`, { note: v }))));
   if (n.kind === 'quarantine') {
     parts.push(el('span', { className: 'm', textContent: n.reasons.join('; ') }), el('span', { className: 'row' },
@@ -1015,7 +1020,8 @@ $('#connect-banner-show').addEventListener('click', () => { markAutoSeen(conns.l
 loadConnections();
 setInterval(() => { if (!document.hidden) loadConnections(); }, 60000);
 
-loadWorkspaces().then(() => { connect(); return refresh(true); }).catch(showError);
+// After runs.js, which the board uses, is loaded too.
+document.addEventListener('DOMContentLoaded', () => loadWorkspaces().then(() => { connect(); return refresh(true); }).catch(showError));
 
 // Desktop app: a click on a notification opens that task, in its own workspace.
 window.agenthavenDesktop?.onOpenTask?.(async ({ workspace: ws, taskId }) => {

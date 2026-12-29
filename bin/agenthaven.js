@@ -7,7 +7,7 @@ const { Store, defaultDataDir } = require('../src/store');
 const [cmd = 'help', ...rawArgs] = process.argv.slice(2);
 // Flags the CLI understands, split by whether they take a value.
 const VALUE_FLAGS = new Set(['port', 'workspace', 'agent', 'tools', 'base']);
-const SWITCH_FLAGS = new Set(['list', 'watch', 'clear', 'prompt', 'version', 'help']);
+const SWITCH_FLAGS = new Set(['http', 'list', 'watch', 'clear', 'prompt', 'version', 'help']);
 // `--name=value` works the same as `--name value` for every flag.
 const args = [];
 for (const a of rawArgs) {
@@ -71,6 +71,7 @@ Usage:
                                                              Claude Code, Cursor, VS Code, Windsurf, Gemini CLI,
                                                              Codex, LM Studio, Zed), or only the ones named
   agenthaven config       [--agent name] [--workspace name]  print an MCP client config snippet
+                          [--http] [--port 4777]             the same for a client that takes a URL (needs "serve")
   agenthaven link <folder> [--workspace name]                share the board as WORKBOARD.md + LOGBOOK.md in a folder,
                                                              so agents without MCP can join by editing a file
   agenthaven unlink       [--workspace name]                 stop sharing the board as files
@@ -154,7 +155,9 @@ const closestCommand = (typed) => {
 
 switch (require('../src/cli-extra').COMMANDS.includes(cmd) ? 'extra' : cmd) {
   case 'mcp':
-    require('../src/mcp').serve({ store: store(), agent: flag('agent', process.env.AGENTHAVEN_AGENT), tools: flag('tools', process.env.AGENTHAVEN_TOOLS) });
+    require('../src/mcp').serve({ store: store(), agent: flag('agent', process.env.AGENTHAVEN_AGENT), tools: flag('tools', process.env.AGENTHAVEN_TOOLS),
+      // Inside a run (src/runner.js) the agent already has a board name; the run frees it.
+      ...(process.env.AGENTHAVEN_RUN ? { session: `run:${process.env.AGENTHAVEN_RUN}`, release: () => false } : {}) });
     break;
   case 'tools': {
     const { PROFILES, TOOLS } = require('../src/mcp');
@@ -232,6 +235,11 @@ switch (require('../src/cli-extra').COMMANDS.includes(cmd) ? 'extra' : cmd) {
   }
   case 'config': {
     const agent = flag('agent', 'claude');
+    if (has('http')) {
+      const query = new URLSearchParams({ agent, ...(workspace === 'default' ? {} : { workspace }) });
+      console.log(JSON.stringify({ mcpServers: { agenthaven: { type: 'http', url: `http://127.0.0.1:${flag('port', 4777)}/mcp?${query}` } } }, null, 2));
+      break;
+    }
     console.log(JSON.stringify({ mcpServers: { agenthaven: {
       command: process.execPath,
       args: [path.resolve(__filename), 'mcp', '--agent', agent, '--workspace', workspace],
@@ -358,6 +366,9 @@ switch (require('../src/cli-extra').COMMANDS.includes(cmd) ? 'extra' : cmd) {
     break;
   case 'run-checks': // started by AgentHaven itself in the background
     require('../src/checks').runReceipt(store(), positional[0], positional[1]).catch((err) => fail(err.message));
+    break;
+  case 'run-turns': // started by AgentHaven itself: the process of one agent run
+    require('../src/runner').work(store(), positional[0]).catch((err) => { console.error(err.message); process.exit(1); });
     break;
   case 'dream': {
     const dreams = require('../src/dream');

@@ -121,7 +121,10 @@ test('notify: a review nobody was found for, protected files and a stopped landi
   s.submitForReview(t.id, { actor: 'claude', summary: 'done', verification: 'npm test' });
   assert.equal(s.getTask(t.id).reviewer, null);
   s.withLock((d) => Store.log(d, 'agenthaven', 'landing.stopped', s.workspace, 'the checks fail on main'));
-  assert.deepEqual(notesOf(s).map((x) => x.title), ['Review ready', 'The landing queue stopped']);
+  s.withLock((d) => Store.log(d, 'claude', 'run.failed', t.id, 'failed: the check keeps failing'));
+  const notes = notesOf(s);
+  assert.deepEqual(notes.map((x) => x.title), ['Review ready', 'The landing queue stopped', 'An agent gave up']);
+  assert.equal(notes[2].taskId, t.id);
   const pick = (task) => notify.pick([{ seq: 1, actor: 'claude', action: 'task.review_requested', ref: 't', detail: 'x' }], { taskOf: () => ({ id: 't', title: 'T', ...task }) }).length;
   assert.equal(pick({ reviewer: 'codex' }), 0);
   assert.equal(pick({ reviewer: 'codex', protectedTouched: ['test/a.js'] }), 1);

@@ -190,7 +190,7 @@ test('Zed can be connected while preserving existing settings and creating a bac
 test('npx: the entry starts AgentHaven through npx, not from its cache folder', () => {
   const e = connect.nodeEntryFor('codex', 'default', { dir: '/home/u/.npm/_npx/abc/node_modules/agenthaven/src', platform: 'linux' });
   assert.equal(e.command, 'npx');
-  assert.deepEqual(e.args.slice(0, 4), ['-y', 'github:laaielichter/AgentHaven', 'mcp', '--agent']);
+  assert.deepEqual(e.args.slice(0, 4), ['-y', 'agenthaven@latest', 'mcp', '--agent']);
   assert.equal(connect.nodeEntryFor('codex', 'default', { dir: 'C:\\Users\\u\\AppData\\Local\\npm-cache\\_npx\\abc\\src', platform: 'win32' }).command, 'cmd');
   assert.equal(connect.nodeEntryFor('codex').command, process.execPath);
 });

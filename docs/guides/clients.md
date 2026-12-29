@@ -1,6 +1,6 @@
 # Connect an MCP Client
 
-With Node.js 20 or later, run `npx -y github:laaielichter/AgentHaven connect` to
+With Node.js 20 or later, run `npx -y agenthaven@latest connect` to
 configure detected clients, or use `agenthaven connect cursor codex gemini` to
 select clients explicitly if AgentHaven is already installed. Use
 `agenthaven connect --list` to check their connection status. The desktop app
@@ -25,7 +25,7 @@ Add this entry to `~/.codex/config.toml`.
 ```toml
 [mcp_servers.agenthaven]
 command = "npx"
-args = ["-y", "github:laaielichter/AgentHaven", "mcp", "--agent", "codex"]
+args = ["-y", "agenthaven@latest", "mcp", "--agent", "codex"]
 startup_timeout_sec = 120
 ```
 
@@ -52,7 +52,7 @@ Add the server under `mcpServers` in `~/.gemini/settings.json`.
   "mcpServers": {
     "agenthaven": {
       "command": "npx",
-      "args": ["-y", "github:laaielichter/AgentHaven", "mcp", "--agent", "gemini"]
+      "args": ["-y", "agenthaven@latest", "mcp", "--agent", "gemini"]
     }
   }
 }
@@ -73,7 +73,7 @@ Use `~/.cursor/mcp.json` for all projects or `.cursor/mcp.json` in a specific pr
     "agenthaven": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "github:laaielichter/AgentHaven", "mcp", "--agent", "cursor"]
+      "args": ["-y", "agenthaven@latest", "mcp", "--agent", "cursor"]
     }
   }
 }
@@ -83,6 +83,39 @@ Check that AgentHaven is enabled in Cursor's MCP settings. The
 [Cursor MCP documentation](https://cursor.com/docs/mcp) lists prompt support.
 If AgentHaven's prompts do not appear in your client, ask in plain language,
 such as asking the agent to use AgentHaven to find the next task.
+
+## Over HTTP, with a URL
+
+Some agents take a URL instead of a command: agent frameworks, IDEs, SDKs in other
+languages. While `agenthaven serve` or the desktop app runs, the same tools are at
+`/mcp` on the dashboard's address:
+
+```text
+http://127.0.0.1:4777/mcp?agent=codex
+```
+
+`agenthaven config --http --agent codex` prints the entry. For example:
+
+```sh
+claude mcp add --transport http agenthaven "http://127.0.0.1:4777/mcp?agent=claude-code"
+qwen mcp add --transport http agenthaven "http://127.0.0.1:4777/mcp?agent=qwen"
+```
+
+| In the URL | Meaning |
+|---|---|
+| `agent=` | The agent's name on the board. Give each agent its own: every connection with one name is the same agent, with the same claims |
+| `workspace=` | Another board than `default` |
+| `tools=` | Tool profiles to start with, such as `code,review` or `all` |
+
+The header `X-AgentHaven-Agent` works too, for clients that set headers instead of a query.
+The endpoint listens on this computer only, refuses requests from web pages, and never lets an agent use the name of a person.
+The desktop app picks a free port at each start, so use `agenthaven serve` when a URL must stay the same.
+
+## Protocol versions
+
+AgentHaven speaks MCP `2026-07-28` (no session, every request on its own, `server/discover`,
+`subscriptions/listen`) and the versions before it (`2025-11-25`, `2025-06-18`, `2025-03-26`,
+`2024-11-05`), over stdio and over HTTP. The client picks; nothing needs to be set.
 
 ## Without MCP
 

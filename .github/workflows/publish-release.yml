@@ -1,9 +1,8 @@
 name: Publish release
 
-# CI leaves every release as a draft. This publishes one when the owner decides,
-# so the desktop app's automatic updates and the download links pick it up.
-# Run it from the Actions tab, also in the GitHub app on a phone:
-# Actions → Publish release → Run workflow.
+# Publishes a draft release after checking that every file for the desktop app's automatic
+# updates is there. CI starts it by itself when main holds a new version. If that run failed,
+# start it again from the Actions tab: Actions → Publish release → Run workflow.
 on:
   workflow_dispatch:
     inputs:

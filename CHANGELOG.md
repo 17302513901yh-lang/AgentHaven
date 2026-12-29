@@ -3,8 +3,17 @@
 All notable changes to AgentHaven. Full notes for each version are in [`docs/releases/`](docs/releases/),
 and the installers are on the [Releases page](https://github.com/laaielichter/AgentHaven/releases).
 
-## Unreleased
+## 0.12.0
 
+- **AgentHaven starts agents itself** (`run_agent`, `agenthaven run`, *Agent* in a task): it runs the agent program you have in the task's own worktree, commits, runs your checks, sends failures back into the same conversation and hands in what is green. Fifteen agent programs are known (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Kilo Code, Mistral Vibe, Crush, GitHub Copilot CLI, Cursor CLI, Goose, Amp, Cline, Aider, Grok); any other works through a command of your own. A person says which may run. ([guide](docs/guides/agents.md))
+- **Hands-off if you like:** `agenthaven runner auto=on reviewer=auto` starts ready tasks and lets another agent review them. Remarks, answers and landing conflicts wake the agent that did the work.
+- **Review the change itself** (`task_diff`, `agenthaven diff`, *Changes* in a task): the diff with remarks on lines, sent back as `file:line` with the text of that line. `review_task` takes `remarks`.
+- **Tokens and cost of started agents** are added to the task by AgentHaven, and an agent that gave up shows under *Waiting for you* and as a desktop notification.
+- **Submitting a commit that already passed its checks** no longer runs them a second time.
+- **MCP by URL** (`/mcp` on the dashboard's address, `agenthaven config --http`): agents and frameworks that take a URL instead of a command get the same tools over Streamable HTTP, on this computer only.
+- **The newest MCP protocol**, `2026-07-28`, over stdio and HTTP: requests without a session, `server/discover` and `subscriptions/listen`. Every earlier version keeps working.
+- **`npx -y agenthaven@latest`** is now the way to start without the app, and the npm package installs nothing else: no dependencies.
+- **Build tools:** the patched `tar` 8 and `minimatch` 11 are used to build the installers (21 security alerts; none of these packages is part of the app or the npm package).
 - **Windows: automatic updates find the installer again.** The update file named `AgentHaven-Setup-….exe` while the release held `AgentHaven.Setup.….exe`. The installer now gets that name when it is built, and a release whose update files point to a missing file is not published.
 
 ## 0.11.0

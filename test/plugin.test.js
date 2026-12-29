@@ -246,6 +246,9 @@ test('Claude Code plugin: commands match the prompts, manifests match the packag
   const market = JSON.parse(fs.readFileSync(path.join(root, '.claude-plugin', 'marketplace.json'), 'utf8'));
   assert.equal(plugin.version, pkg.version);
   assert.equal(market.plugins[0].version, pkg.version);
+  const entry = JSON.parse(fs.readFileSync(path.join(root, 'server.json'), 'utf8')); // the MCP Registry
+  assert.deepEqual([entry.name, entry.version, entry.packages[0].identifier, entry.packages[0].version], [pkg.mcpName, pkg.version, pkg.name, pkg.version]);
+  assert.ok(entry.description.length <= 100);
   const hooksJson = JSON.parse(fs.readFileSync(path.join(root, plugin.hooks), 'utf8'));
   for (const event of ['SessionStart', 'PreToolUse', 'Stop']) {
     const cmd = hooksJson.hooks[event][0].hooks[0].command;

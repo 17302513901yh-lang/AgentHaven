@@ -34,6 +34,12 @@ WORKBOARD.md. Start it with `npm run serve`; the default base URL is
   HTTP origins; the current Origin guard does not reject cross-origin GETs.
   Keep the API local. Do not disable the guards or expose it through a public proxy.
 
+## MCP on the same address
+
+`/mcp` is the MCP server over Streamable HTTP, for agents that take a URL:
+`http://127.0.0.1:4777/mcp?agent=codex`. It is JSON-RPC, not one of the routes
+below; see [Over HTTP, with a URL](guides/clients.md#over-http-with-a-url).
+
 ## Routes
 
 `:id` is a task, note, proposal or client identifier, as described by the row.
@@ -97,7 +103,8 @@ HTTP schemas; existing Store validation remains authoritative.
 | `GET` | `/api/code` | Read repository/check settings; Agent | None; no MCP equivalent |
 | `PUT` | `/api/code/repo` | Configure repository; Store human | Absolute `dir`, optional `base`; see `src/git.js`; no MCP equivalent |
 | `PUT` | `/api/code/checks` | Configure commands/timeout; Store human | `checks` array of `{name, command, timeoutSec}`, optional `protectedPaths`; see `src/checks.js`; no MCP equivalent |
-| `POST` | `/api/tasks/:id/review` | Approve/request changes; eligible reviewer other than author | `approve`, `comment` required for rejection; [`review_task`](../src/mcp.js) |
+| `POST` | `/api/tasks/:id/review` | Approve/request changes; eligible reviewer other than author | `approve`, `comment` or `remarks` (`{file, line, text}`) required for rejection; [`review_task`](../src/mcp.js) |
+| `GET` | `/api/tasks/:id/diff` | What the task changed; the submitted commit while it is in review; Agent | Query `file`, `stat=true`; [`task_diff`](../src/tools-extra.js) |
 | `POST` | `/api/tasks/:id/comments` | Add task comment; Agent | `body`; [`comment_task`](../src/mcp.js) |
 | `GET` | `/api/notes` | Search visible notes; Agent | Query `q`; [`search_notes`](../src/mcp.js) |
 | `POST` | `/api/notes` | Save shared note through guard; Agent | `title`, `body`, optional `tags`, `scope`; [`add_note`](../src/mcp.js) |
@@ -132,6 +139,13 @@ HTTP schemas; existing Store validation remains authoritative.
 | `POST` | `/api/landing/run` | Start a run of the queue in the background (merge, check the merged result, land what is green); Agent | Empty body; answers `{ started, queued }` (`started: false, running: true` while a run is going), results arrive in `GET /api/landing` and the inbox; [`run_landing`](../src/tools-extra.js) |
 | `GET` | `/api/landing/forecast` | Which branches in flight will collide, how, and who should land first; Agent | Query `limit` (2–20); [`landing_forecast`](../src/tools-extra.js) |
 | `PATCH` | `/api/landing/settings` | Change where green work goes; Human HTTP | Any of `mode` (`branch` or `fast-forward`), `branch`, `batch` (1–20), `auto`; no MCP equivalent |
+| `GET` | `/api/runner` | Which agents AgentHaven may start, which are installed, and how much happens by itself; Agent | None; [`list_runs`](../src/tools-extra.js) names the agents |
+| `PATCH` | `/api/runner` | Choose the agents and the limits; Human HTTP | Any of `agents` (merged by name; `null` removes one), `max` (1–16), `auto`, `rounds` (0–10), `minutes`, `reviewer` (`auto`, an agent or null), `start` (`human`, `lead` or `agents`); no MCP equivalent |
+| `GET` | `/api/runs` | The runs, newest first; Agent | Query `task`, `open=true`, `limit` (1–200, default 20); [`list_runs`](../src/tools-extra.js) |
+| `POST` | `/api/runs` | Start an agent on an open task; whoever the `start` setting allows | `task`, optional `agent`, `prompt`; `review: true` lets it review submitted work; [`run_agent`](../src/tools-extra.js) |
+| `GET` | `/api/runs/:id` | One run and its output; Agent | Query `after` (the `next` of the last answer), `limit` (1–500); [`list_runs`](../src/tools-extra.js) with `run` |
+| `POST` | `/api/runs/:id/tell` | Steer a run, or let one that stopped go on; who started it or Authority | `text`; [`tell_run`](../src/tools-extra.js) |
+| `POST` | `/api/runs/:id/stop` | Stop a run; who started it or Authority | Empty object; [`stop_run`](../src/tools-extra.js) |
 | `GET` | `/api/stream` | Subscribe to workspace changes; Agent | SSE, `change` events and keepalive comments; no MCP equivalent |
 | `GET` | `/api/search` | Search tasks and notes by words, ranked, with snippets; Agent | Query `q` (required), `status`, `limit` (default 10, max 50), `notes=false`; [`search_tasks`](../src/mcp.js) |
 | `GET` | `/api/brief` | Board digest for the caller: changes since its last brief, held tasks, ready tasks, questions; Agent | Query `peek=true` keeps the cursor; without the actor header nothing is marked as seen; [`brief`](../src/mcp.js) |
@@ -152,8 +166,8 @@ with the same key, actor, path and body gets the first answer and writes
 nothing again; the same key with a different body is a **409**. The last 500
 keys are kept per workspace, and an answer over 4 kB is kept as a pointer
 (`replayed: true` with the task id). See the guides for
-[reservations](guides/reservations.md), [webhooks](guides/webhooks.md) and
-[landing](guides/landing.md).
+[reservations](guides/reservations.md), [webhooks](guides/webhooks.md),
+[landing](guides/landing.md) and [starting agents](guides/agents.md).
 
 ## A scratch task cycle with curl
 

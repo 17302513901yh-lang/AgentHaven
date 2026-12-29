@@ -10,4 +10,5 @@ module.exports = {
   idempotency: require('./idempotency'),
   precommit: require('./precommit'),
   landing: require('./landing'),
+  runner: require('./runner'),
 };

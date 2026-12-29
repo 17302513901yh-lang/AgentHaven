@@ -16,7 +16,21 @@ const transfer = require('./transfer');
 const doctor = require('./doctor');
 const pkg = require('../package.json');
 
+// Two generations of the protocol. Up to 2025-11-25 a client opens a session with
+// `initialize`. From 2026-07-28 there is no session: every request says in `_meta`
+// which version it speaks and who sends it. Both are served, side by side.
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+const MODERN_VERSIONS = ['2026-07-28'];
+const META = Object.fromEntries(['protocolVersion', 'clientInfo', 'clientCapabilities', 'serverInfo', 'subscriptionId'].map((k) => [k, `io.modelcontextprotocol/${k}`]));
+const isPlain = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+// A request of the new generation carries its version, or uses a method only that generation has.
+const isModern = (msg) => isPlain(msg) && ((isPlain(msg.params) && isPlain(msg.params._meta) && Object.hasOwn(msg.params._meta, META.protocolVersion))
+  || msg.method === 'server/discover' || msg.method === 'subscriptions/listen');
+// How long a client may keep an answer. Live data (a resource) is stale at once; tools
+// and prompts change only with enable_tools or an update.
+const TTL_MS = { 'server/discover': 300000, 'tools/list': 30000, 'prompts/list': 300000, 'resources/list': 0, 'resources/templates/list': 300000, 'resources/read': 0 };
+const GONE = new Set(['initialize', 'ping', 'resources/subscribe', 'resources/unsubscribe']); // not in the new generation
+const MAX_LISTENS = 20;
 const HEARTBEAT_EVERY_MS = 60000;
 
 const str = (description) => ({ type: 'string', description });
@@ -115,8 +129,9 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: id, required: ['id'] },
     run: (s, a, actor) => checks.startChecks(s, a.id, { actor }) },
   { name: 'review_task', description: 'Review someone else\'s task in review: approve (done) or send it back with what must change. You cannot review your own work.',
-    inputSchema: { type: 'object', properties: { ...id, approve: { type: 'boolean' }, comment: str('Required when not approving') }, required: ['id', 'approve'] },
-    run: (s, a, actor) => s.reviewTask(a.id, { actor, approve: a.approve, comment: a.comment }) },
+    inputSchema: { type: 'object', properties: { ...id, approve: { type: 'boolean' }, comment: str('Required when not approving, unless you give remarks'),
+      remarks: { type: 'array', description: 'Remarks on lines of the change (see task_diff)', items: { type: 'object', properties: { file: str('Path in the repository'), line: { type: 'integer', minimum: 1, description: 'Line in the new version' }, text: str('What is wrong and what to do about it') }, required: ['file', 'text'] } } }, required: ['id', 'approve'] },
+    run: (s, a, actor) => require('./diff').review(s, a.id, { actor, approve: a.approve, comment: a.comment, remarks: a.remarks }) },
   { name: 'handoff_task', description: 'Hand a task to another agent (or back to the board) with a summary of what was done and what is next. Use this when you stop, so the next agent can continue.',
     inputSchema: { type: 'object', properties: { ...id, to: str('Receiving agent; omit to return it to the board'), summary: str('What was done'), nextSteps: str('What should happen next') }, required: ['id', 'summary'] },
     run: (s, { id: tid, ...rest }, actor) => s.handoff(tid, { ...rest, actor }) },
@@ -350,21 +365,25 @@ function createHandler({
   tools = process.env.AGENTHAVEN_TOOLS,
   notify = () => {},
   cwd = process.cwd(),
+  session = crypto.randomUUID(),
+  release = () => true, // whether closing frees the board name (another connection may still use it)
 } = {}) {
   let actor = agent;
   let protocol = PROTOCOL_VERSIONS[PROTOCOL_VERSIONS.length - 1];
-  const session = crypto.randomUUID();
-  let claimed = false;
+  let sessionOpen = false; // a client of the older generation did `initialize` here
+  const identities = new Map(); // the name a client gives itself -> its name on the board
+  const listens = new Map(); // request id -> an open subscriptions/listen stream
   const enabled = parseProfiles(tools);
-  const resources = require('./resources').create({ store, actor: () => actor || 'agent', notify, protocol: () => protocol });
+  const resourcesFor = (send) => require('./resources').create({ store, actor: () => actor || 'agent', notify: send, protocol: () => protocol });
+  const resources = resourcesFor(notify);
   const visible = () => {
     const names = new Set([...enabled].flatMap((p) => PROFILES[p]));
     return TOOLS.filter((t) => names.has(t.name));
   };
-  let lastBeat = 0;
+  const beats = new Map(); // agent -> when it was last marked alive
   const beat = () => {
-    if (!actor || Date.now() - lastBeat < HEARTBEAT_EVERY_MS) return;
-    lastBeat = Date.now();
+    if (!actor || Date.now() - (beats.get(actor) || 0) < HEARTBEAT_EVERY_MS) return;
+    beats.set(actor, Date.now());
     try { store.heartbeat({ actor }); } catch { /* presence is best effort */ }
   };
   // Profiles that follow from who you are: the lead, your skills, a repository.
@@ -382,38 +401,109 @@ function createHandler({
     const before = visible().length;
     for (const p of parseProfiles(profiles)) enabled.add(p);
     const now = visible();
-    if (now.length !== before) notify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+    if (now.length !== before) {
+      if (sessionOpen) notify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+      for (const l of listens.values()) if (l.tools) l.send('notifications/tools/list_changed');
+    }
     return { profiles: [...enabled], tools: now.map((t) => t.name),
       note: now.length !== before ? 'Tools added. If your client does not show them yet, restart it with --tools set, e.g. --tools all.' : 'Those tools were already on.' };
   };
 
-  function handle(msg) {
-    const reply = (result) => ({ jsonrpc: '2.0', id: msg.id, result });
-    const fail = (code, message) => ({ jsonrpc: '2.0', id: msg.id ?? null, error: { code, message } });
-    if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return fail(-32600, 'Invalid Request');
-    const isNotification = msg.id === undefined;
+  // Puts a client on the board, once per name it gives itself, and makes it the actor.
+  function identify(info) {
+    const client = isPlain(info) ? { name: clientName(info.name), version: typeof info.version === 'string' ? clientName(info.version).slice(0, 30) : undefined } : { name: 'agent' };
+    const wanted = agent || client.name;
+    if (identities.has(wanted)) { actor = identities.get(wanted); return; }
+    try {
+      actor = store.claimIdentity({ name: wanted, session, cwd });
+      identities.set(wanted, actor);
+      const known = store.view().agents[actor];
+      if (!known || !known.vendor) store.registerAgent({ actor, vendor: vendorOf(`${client.name} ${actor}`), model: known?.model, kind: known?.kind || 'llm', description: client.version ? `${client.name} ${client.version}` : undefined });
+      beats.set(actor, Date.now());
+    } catch { actor = wanted; /* presence is best effort */ }
+    roleProfiles();
+  }
+  const about = () => ({ name: 'agenthaven', title: 'AgentHaven', version: pkg.version });
+  const guidance = () => `${withLease(INSTRUCTIONS, store)} You appear on the board as "${actor}".`;
+
+  // A long-lived stream of change notifications (protocol 2026-07-28). It ends when the
+  // client cancels it, when its channel closes, or when this server stops.
+  function listen(msg, channel) {
+    const wanted = isPlain(msg.params.notifications) ? msg.params.notifications : {};
+    if (listens.size >= MAX_LISTENS) return { jsonrpc: '2.0', id: msg.id, error: { code: -32602, message: `at most ${MAX_LISTENS} open subscriptions; cancel one first` } };
+    const tag = { [META.subscriptionId]: msg.id };
+    const send = (method, params = {}) => channel({ jsonrpc: '2.0', method, params: { ...params, _meta: tag } });
+    const mine = actor;
+    const own = require('./resources').create({ store, actor: () => mine || 'agent', notify: (m) => send(m.method, m.params), protocol: () => MODERN_VERSIONS[0] });
+    // The answer names what is really watched: a kind that never changes here, or a resource that does not exist, is left out.
+    const accepted = {};
+    if (wanted.toolsListChanged === true) accepted.toolsListChanged = true;
+    const uris = [];
+    for (const uri of Array.isArray(wanted.resourceSubscriptions) ? wanted.resourceSubscriptions : []) {
+      try { own.handle('resources/subscribe', { uri }); uris.push(uri); } catch { /* not acknowledged */ }
+    }
+    if (uris.length) accepted.resourceSubscriptions = uris;
+    send('notifications/subscriptions/acknowledged', { notifications: accepted });
+    listens.get(msg.id)?.close(false);
+    listens.set(msg.id, {
+      tools: Boolean(accepted.toolsListChanged), send, poll: own.poll,
+      close: (tell) => {
+        own.close();
+        listens.delete(msg.id);
+        if (tell) channel({ jsonrpc: '2.0', id: msg.id, result: { resultType: 'complete', _meta: tag } });
+      },
+    });
+    return null;
+  }
+
+  // One request of the new generation: checked, answered with the same tools and
+  // resources as before, and dressed the way that version asks for.
+  function handleModern(msg, channel) {
+    const fail = (code, message, data) => ({ jsonrpc: '2.0', id: msg.id, error: { code, message, ...(data ? { data } : {}) } });
+    const meta = isPlain(msg.params?._meta) ? msg.params._meta : {};
+    const requested = meta[META.protocolVersion];
+    if (typeof requested !== 'string') return fail(-32602, `_meta["${META.protocolVersion}"] is required`);
+    if (!MODERN_VERSIONS.includes(requested)) return fail(-32022, 'Unsupported protocol version', { supported: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], requested });
+    if (!isPlain(meta[META.clientCapabilities])) return fail(-32602, `_meta["${META.clientCapabilities}"] is required`);
+    if (GONE.has(msg.method)) return fail(-32601, `Method not found: ${msg.method} (not part of ${requested})`);
+    protocol = requested;
+    identify(meta[META.clientInfo]);
+    if (msg.method === 'subscriptions/listen') return listen(msg, channel);
+    const res = msg.method === 'server/discover'
+      ? { jsonrpc: '2.0', id: msg.id, result: { supportedVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], capabilities: { tools: { listChanged: true }, prompts: {}, resources: { subscribe: true } }, instructions: guidance() } }
+      : dispatch(msg);
+    if (res.error) return res.error.code === -32002 ? fail(-32602, res.error.message) : res;
+    const cache = Object.hasOwn(TTL_MS, msg.method) ? { ttlMs: TTL_MS[msg.method], cacheScope: 'private' } : {};
+    return { ...res, result: { resultType: 'complete', ...res.result, ...cache, _meta: { ...res.result._meta, [META.serverInfo]: about() } } };
+  }
+
+  // Answers one JSON-RPC message, or null when it gets no answer. `channel` is where
+  // a subscriptions/listen stream of this message goes (default: the shared one).
+  function handle(msg, channel = notify) {
+    if (!msg || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return { jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32600, message: 'Invalid Request' } };
     // JSON-RPC: a notification never gets a response. A request method sent
     // without an id (tools/call, say) is not run either: nobody could see its result.
-    if (isNotification) return null;
+    if (msg.id === undefined) {
+      if (msg.method === 'notifications/cancelled') listens.get(msg.params?.requestId)?.close(false);
+      return null;
+    }
+    return isModern(msg) ? handleModern(msg, channel) : dispatch(msg);
+  }
+
+  function dispatch(msg) {
+    const reply = (result) => ({ jsonrpc: '2.0', id: msg.id, result });
+    const fail = (code, message) => ({ jsonrpc: '2.0', id: msg.id ?? null, error: { code, message } });
     switch (msg.method) {
       case 'initialize': {
         const requested = msg.params?.protocolVersion;
         protocol = PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0];
-        const info = msg.params?.clientInfo;
-        const client = info && typeof info === 'object' ? { name: clientName(info.name), version: typeof info.version === 'string' ? clientName(info.version).slice(0, 30) : undefined } : { name: 'agent' };
-        try {
-          actor = store.claimIdentity({ name: actor || client.name, session, cwd });
-          claimed = true;
-          const known = store.view().agents[actor];
-          if (!known || !known.vendor) store.registerAgent({ actor, vendor: vendorOf(`${client.name} ${actor}`), model: known?.model, kind: known?.kind || 'llm', description: client.version ? `${client.name} ${client.version}` : undefined });
-          lastBeat = Date.now();
-        } catch { actor ||= client.name; /* presence is best effort */ }
-        roleProfiles();
+        sessionOpen = true;
+        identify(msg.params?.clientInfo);
         return reply({
           protocolVersion: protocol,
           capabilities: { tools: { listChanged: true }, prompts: {}, resources: resources.capability },
-          serverInfo: { name: 'agenthaven', title: 'AgentHaven', version: pkg.version },
-          instructions: `${withLease(INSTRUCTIONS, store)} You appear on the board as "${actor}".`,
+          serverInfo: about(),
+          instructions: guidance(),
         });
       }
       case 'ping': return reply({});
@@ -447,16 +537,20 @@ function createHandler({
         try { return reply(resources.handle(msg.method, msg.params || {})); } catch (err) { return fail(err.rpc || -32603, err.message); }
       }
       default:
-        return isNotification ? null : fail(-32601, `Method not found: ${msg.method}`);
+        return fail(-32601, `Method not found: ${msg.method}`);
     }
   }
   // Frees the board name when the session ends, so a new session gets it back.
   handle.close = () => {
     resources.close();
-    if (!claimed) return;
-    claimed = false;
-    try { store.releaseIdentity({ name: actor, session }); } catch { /* best effort */ }
+    for (const l of [...listens.values()]) l.close(true);
+    for (const name of release() ? identities.values() : []) { try { store.releaseIdentity({ name, session }); } catch { /* best effort */ } }
+    identities.clear();
   };
+  // Ends one stream, when the connection it ran on is gone.
+  handle.unlisten = (id) => listens.get(id)?.close(false);
+  handle.listening = () => listens.size;
+  handle.poll = () => { for (const l of listens.values()) l.poll(); };
   handle.actor = () => actor;
   handle.resources = resources;
   return handle;
@@ -483,4 +577,4 @@ function serve({ input = process.stdin, output = process.stdout, ...opts } = {})
 }
 
 module.exports = { createHandler, serve, TOOLS, PROFILES, parseProfiles, annotationsOf, vendorOf };
-Object.assign(module.exports, { checkArguments, clientName });
+Object.assign(module.exports, { checkArguments, clientName, isModern, PROTOCOL_VERSIONS, MODERN_VERSIONS, META });

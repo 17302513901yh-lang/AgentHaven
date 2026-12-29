@@ -6,6 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="stylesheet" href="./app.css">
 <script defer src="./app.js"></script>
+<script defer src="./runs.js"></script>
 </head>
 <body>
 <header class="top">
@@ -77,6 +78,7 @@
       <div id="onboard-connect" class="onboard-connect"></div>
       <ol>
         <li><strong>MCP agents</strong> (Claude Desktop, Claude Code, Cursor, VS Code with Copilot, Windsurf, Gemini CLI, Codex, LM Studio, Zed): <button type="button" id="onboard-connect-all" class="inline-btn">Connect all installed agents</button> and restart them once. In a terminal: <code>agenthaven connect</code>.</li>
+        <li><strong>Or let AgentHaven start them</strong>: under <strong>Agents → Start agents…</strong> allow the ones you have (Claude Code, Codex, Gemini CLI, OpenCode, Qwen Code and more). Open a task, tab <strong>Agent</strong>, and start.</li>
         <li><strong>Any other agent</strong> that can edit files: click <strong>Share as files</strong> and point it at <code>WORKBOARD.md</code>.</li>
         <li><strong>Scripts and training jobs</strong>: call the local HTTP API with the header <code>X-AgentHaven-Agent</code>.</li>
       </ol>
@@ -133,7 +135,8 @@
       </div>
     </section>
     <section aria-labelledby="agents-h">
-      <h2 id="agents-h">Agents</h2>
+      <div class="row"><h2 id="agents-h" class="grow">Agents</h2><button type="button" id="runner-open" class="ghost" title="Which agents AgentHaven may start by itself">Start agents…</button></div>
+      <ul id="runs" class="list small runs" hidden></ul>
       <ul id="agents" class="list agents"></ul>
     </section>
     <section aria-labelledby="dreams-h" class="dreams">
@@ -192,6 +195,8 @@
       <button type="button" role="tab" data-tab="details" aria-selected="true">Details</button>
       <button type="button" role="tab" data-tab="criteria">Criteria <span id="tab-criteria-n"></span></button>
       <button type="button" role="tab" data-tab="comments">Comments <span id="tab-comments-n"></span></button>
+      <button type="button" role="tab" data-tab="agent">Agent</button>
+      <button type="button" role="tab" data-tab="changes">Changes <span id="tab-changes-n"></span></button>
       <button type="button" role="tab" data-tab="metrics">Progress</button>
       <button type="button" role="tab" data-tab="history">History</button>
     </div>
@@ -224,6 +229,25 @@
       <div class="row"><textarea id="comment-new" rows="2" class="grow" placeholder="Comment (use @name to reach an agent)"></textarea>
         <div class="stack"><button type="button" id="comment-add">Comment</button><button type="button" id="question-add" class="ghost" title="The agent holding the task waits for the answer">Ask question</button></div></div>
     </div>
+    <div class="tab" data-panel="agent" hidden>
+      <div id="agent-start" class="stack" hidden>
+        <div class="row"><label class="sr" for="agent-choice">Agent</label><select id="agent-choice" class="grow"></select><button type="button" id="agent-go">Start agent</button></div>
+        <div id="agent-extra"><label class="sr" for="agent-prompt">Extra instructions</label><textarea id="agent-prompt" class="full" rows="2" placeholder="Anything the task does not say yet (optional)"></textarea></div>
+      </div>
+      <p id="agent-msg" class="m" role="status" aria-live="polite"></p>
+      <button type="button" id="agent-setup" class="ghost" hidden>Choose agents…</button>
+      <div id="agent-runs" class="run-list"></div>
+      <div id="run-box" class="stack" hidden>
+        <div class="row"><span id="run-head" class="row grow run-head"></span><button type="button" id="run-stop" class="danger inline-btn">Stop</button></div>
+        <div id="run-log" class="run-log" role="log" aria-label="Output of the agent" tabindex="0"></div>
+        <div class="row" id="run-tell-row"><label class="sr" for="run-tell">Message to the agent</label><input id="run-tell" class="grow" maxlength="8000" autocomplete="off"><button type="button" id="run-send" class="ghost">Send</button></div>
+      </div>
+    </div>
+    <div class="tab" data-panel="changes" hidden>
+      <p id="diff-head" class="m" role="status" aria-live="polite"></p>
+      <div id="diff-send-row" class="row" hidden><span class="grow"></span><button type="button" id="diff-send"></button></div>
+      <div id="diff-files"></div>
+    </div>
     <div class="tab" data-panel="metrics" hidden>
       <div id="dlg-progress"></div>
       <div id="dlg-code" class="code-box"></div>
@@ -254,6 +278,35 @@
     <div id="landing-pairs-box" hidden><h3>Forecast</h3><ul id="landing-pairs" class="list"></ul></div>
     <h3>Landed or handed back</h3><ul id="landing-history" class="list small"></ul>
     <div class="row"><span class="grow"></span><button type="submit" class="ghost">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="runner-dialog" aria-labelledby="runner-h">
+  <form method="dialog" class="stack">
+    <h2 id="runner-h">Agents AgentHaven may start</h2>
+    <p class="m">AgentHaven starts the agent program itself, on one task, in a worktree of its own. It runs your checks on the result, sends failures back to the agent and hands the work in. The agent uses the account you are signed in with; AgentHaven never sees your keys.</p>
+    <ul id="runner-agents" class="list runner-agents"></ul>
+    <h3 id="runner-installed-h">Also installed here</h3>
+    <div id="runner-installed" class="run-list"></div>
+    <p id="runner-none" class="m"></p>
+    <details><summary>Any other agent</summary>
+      <div class="stack">
+        <label>Name <input id="runner-name" maxlength="40" placeholder="my-agent"></label>
+        <label>Command <input id="runner-command" maxlength="1000" placeholder="my-agent --prompt-file {prompt_file}"></label>
+        <p class="m">The command gets <code>{prompt_file}</code> or <code>{prompt}</code>, and if you want <code>{model}</code>, <code>{dir}</code>, <code>{mode}</code>. Without a prompt in it the prompt comes in on standard input.</p>
+        <div class="row"><span class="grow"></span><button type="button" id="runner-add" class="ghost">Add</button></div>
+      </div>
+    </details>
+    <h3>How much happens by itself</h3>
+    <label class="check"><input type="checkbox" id="runner-auto"> Start an agent on every task that is ready</label>
+    <div class="grid2">
+      <label>Agents at the same time <input type="number" id="runner-max" min="1" max="16"></label>
+      <label>Finished work is reviewed by <select id="runner-reviewer"></select></label>
+      <label>Tries to fix a failed check <input type="number" id="runner-rounds" min="0" max="10"></label>
+      <label>Minutes per turn <input type="number" id="runner-minutes" min="1" max="1440"></label>
+      <label>Who may start agents <select id="runner-start"><option value="human">only people</option><option value="lead">people and the lead agent</option><option value="agents">every agent on the board</option></select></label>
+    </div>
+    <div class="row"><span id="runner-msg" class="m grow" role="status" aria-live="polite"></span><button type="submit" class="ghost">Close</button></div>
   </form>
 </dialog>
 

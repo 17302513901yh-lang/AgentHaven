@@ -266,7 +266,7 @@ function savePrefs(dataDir, prefs) {
 // lives in npx's cache, which can be cleared: then the entry starts it through npx again.
 function nodeEntryFor(agent, workspace = 'default', { dir = __dirname, platform = process.platform } = {}) {
   if (/[\\/]_npx[\\/]/.test(dir)) {
-    const args = ['-y', 'github:laaielichter/AgentHaven', 'mcp', '--agent', agent, '--workspace', workspace];
+    const args = ['-y', 'agenthaven@latest', 'mcp', '--agent', agent, '--workspace', workspace];
     return platform === 'win32' ? { command: 'cmd', args: ['/c', 'npx', ...args] } : { command: 'npx', args };
   }
   return serverEntry({ command: process.execPath, script: path.join(dir, '..', 'bin', 'agenthaven.js'), agent, workspace });

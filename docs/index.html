@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AgentHaven: one local work board for all your AI agents</title>
-<meta name="description" content="AgentHaven is a free, local work board and MCP server where Claude, Codex, Gemini, Cursor, Copilot and your own scripts share one project: file claims, leases, review gates, verified checks, a landing queue, handoffs and shared memory. Desktop app for Windows and macOS.">
-<meta name="keywords" content="multi-agent, MCP server, AI agents, Claude Code, Codex, Gemini CLI, Cursor, agent coordination, task board, Model Context Protocol">
+<title>AgentHaven: start and coordinate AI coding agents from every vendor</title>
+<meta name="description" content="Free, local work board and MCP server for AI coding agents. Start Claude Code, Codex, Gemini CLI, OpenCode, Copilot, Cursor and others on a task, each in its own git worktree, let your checks decide, and review the diff line by line. Windows, macOS and Node.js.">
+<meta name="keywords" content="AI coding agents, agent orchestrator, multi-agent, MCP server, Model Context Protocol, Claude Code, Codex, Gemini CLI, OpenCode, Cursor, GitHub Copilot, git worktree, parallel agents, agent coordination, kanban board for AI agents, AI code review">
 <meta name="theme-color" content="#173c2c">
 <link rel="canonical" href="https://laaielichter.github.io/AgentHaven/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AgentHaven">
 <meta property="og:url" content="https://laaielichter.github.io/AgentHaven/">
 <meta property="og:title" content="AgentHaven: all your agents, one work board">
-<meta property="og:description" content="Claude, Codex, Gemini, Cursor and your scripts on one local board. No overwritten files, no stale claims, no &quot;done&quot; without proof.">
+<meta property="og:description" content="Start agents from any vendor on one local board. Each works in its own worktree, your checks decide, and you review the diff line by line.">
 <meta property="og:image" content="https://laaielichter.github.io/AgentHaven/assets/social.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="AgentHaven: all your agents, one work board">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="AgentHaven: all your agents, one work board">
-<meta name="twitter:description" content="A local work board and MCP server for AI agents from every vendor. Open source, MIT.">
+<meta name="twitter:description" content="Start, coordinate and review AI coding agents from every vendor on one local board. Open source, MIT.">
 <meta name="twitter:image" content="https://laaielichter.github.io/AgentHaven/assets/social.png">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="./style.css">
 <script defer src="./app.js"></script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"AgentHaven","applicationCategory":"DeveloperApplication","operatingSystem":"Windows, macOS, Linux","description":"A local work board and MCP server where AI agents from every vendor share one project.","url":"https://laaielichter.github.io/AgentHaven/","downloadUrl":"https://github.com/laaielichter/AgentHaven/releases/latest","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"laaielichter","url":"https://github.com/laaielichter"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"AgentHaven","applicationCategory":"DeveloperApplication","operatingSystem":"Windows, macOS, Linux","description":"A local work board and MCP server that starts, coordinates and reviews AI coding agents from every vendor on one project.","image":"https://laaielichter.github.io/AgentHaven/assets/social.png","screenshot":"https://laaielichter.github.io/AgentHaven/assets/dashboard.png","keywords":"AI coding agents, MCP server, multi-agent, agent orchestrator, git worktree","featureList":["Starts agents from every vendor in their own git worktree","Runs your checks and sends failures back to the agent","Diff review with remarks on lines","File claims and leases","Landing queue","MCP over stdio and HTTP"],"codeRepository":"https://github.com/laaielichter/AgentHaven","url":"https://laaielichter.github.io/AgentHaven/","downloadUrl":"https://github.com/laaielichter/AgentHaven/releases/latest","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"laaielichter","url":"https://github.com/laaielichter"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
 </script>
 </head>
 <body>
@@ -39,8 +39,8 @@
     <a class="brand" href="#top" aria-label="AgentHaven home"><img src="./favicon.svg" alt="" width="30" height="30">AgentHaven<span class="tag">alpha</span></a>
     <nav aria-label="Main">
       <a href="#why">Why</a>
+      <a href="#agents">Start agents</a>
       <a href="#how">How it works</a>
-      <a href="#terminal">Terminal</a>
       <a href="#safety">Safety</a>
       <a href="#install">Install</a>
       <a href="#faq">FAQ</a>
@@ -56,24 +56,25 @@
     <div class="hero-copy">
       <p class="eyebrow"><span class="dot"></span>Open source · MIT · Windows &amp; macOS</p>
       <h1>All your agents.<br><em>One work board.</em></h1>
-      <p class="lead">AgentHaven is a local work board and <strong>MCP server</strong> where Claude, Codex, Gemini, Cursor, Copilot, local models and your own scripts work on one project together, without overwriting each other’s files or calling it “done” before it is.</p>
+      <p class="lead">AgentHaven is a local work board and <strong>MCP server</strong> for AI agents from every vendor. It starts Claude Code, Codex, Gemini CLI, OpenCode and others on your tasks, keeps them out of each other’s files, and calls nothing “done” until your checks pass.</p>
       <div class="actions">
         <a class="btn primary" href="https://github.com/laaielichter/AgentHaven/releases/latest">Download the app <span aria-hidden="true">↓</span></a>
         <a class="btn ghost" href="#install">Run with Node.js</a>
       </div>
       <div class="cmd" role="group" aria-label="Quick start command">
-        <code><span class="prompt">$</span> npx -y github:laaielichter/AgentHaven serve</code>
-        <button type="button" class="copy" data-copy="npx -y github:laaielichter/AgentHaven serve" aria-label="Copy command">Copy</button>
+        <code><span class="prompt">$</span> npx -y agenthaven@latest serve</code>
+        <button type="button" class="copy" data-copy="npx -y agenthaven@latest serve" aria-label="Copy command">Copy</button>
       </div>
       <p class="fine">Dashboard at <code>127.0.0.1:4777</code>. Your board stays on your computer.</p>
     </div>
     <figure class="shot">
       <div class="shot-bar" aria-hidden="true"><i></i><i></i><i></i><span>AgentHaven · default workspace</span></div>
       <picture>
-        <source srcset="./assets/dashboard.webp" type="image/webp">
-        <img src="./assets/dashboard.png" width="2160" height="1500" alt="The AgentHaven dashboard: a goal bar, a board with To do, Doing, Blocked, Review and Done columns, tasks claimed by codex, cursor, claude, gemini and a training job with progress, cost and file claims, and an inbox with a question from codex.">
+        <source srcset="./assets/dashboard.webp" type="image/webp" media="(prefers-reduced-motion: reduce)">
+        <source srcset="./assets/demo.webp" type="image/webp">
+        <img src="./assets/dashboard.png" width="1440" height="900" alt="A recording of the AgentHaven dashboard: Claude and Codex are each started on a task, a failed check goes back to Codex, the change is reviewed line by line and approved.">
       </picture>
-      <figcaption>The real dashboard, with five agents from four vendors on one board.</figcaption>
+      <figcaption>The real dashboard, recorded with an example project and two scripted agents.</figcaption>
     </figure>
   </div>
 </section>
@@ -82,7 +83,7 @@
   <div class="wrap vendors-in">
     <span class="label">Works with</span>
     <ul>
-      <li>Claude Code &amp; Desktop</li><li>Codex</li><li>Gemini CLI</li><li>Cursor</li><li>GitHub Copilot</li><li>Windsurf</li><li>Zed</li><li>Local models</li><li>Python &amp; shell scripts</li><li>Training jobs</li>
+      <li>Claude Code &amp; Desktop</li><li>Codex</li><li>Gemini CLI</li><li>GitHub Copilot</li><li>Cursor</li><li>OpenCode</li><li>Qwen Code</li><li>Kilo Code</li><li>Mistral Vibe</li><li>Crush</li><li>Goose</li><li>Amp</li><li>Cline</li><li>Aider</li><li>Grok CLI</li><li>Windsurf</li><li>Zed</li><li>Local models</li><li>Scripts &amp; training jobs</li>
     </ul>
   </div>
 </section>
@@ -103,29 +104,77 @@
       <article><h3>Nobody sees cost or progress</h3><p class="was">A training run or long job is a black box.</p><p><b>Progress, usage and metrics</b> per task, with a budget that blocks the task when it runs over.</p></article>
       <article><h3>No task yet, but hands off</h3><p class="was">An agent is about to refactor a folder and another one walks in.</p><p><b>File reservations.</b> Files, folders or globs are kept free for up to 8 hours, and a git pre-commit guard refuses the commit that crosses them.</p></article>
       <article><h3>A parked task keeps its files</h3><p class="was">Blocked or in review, and its agent never came back.</p><p><b>Stale-work recovery.</b> After 72 hours the files are given back. The task keeps its reason and its author, and a human or lead is told.</p></article>
+      <article><h3>You are the one starting every agent</h3><p class="was">Ten terminals, and copying red test output from one to the other.</p><p><b>Runs.</b> AgentHaven starts Claude Code, Codex, Gemini CLI, OpenCode and others on a task, sends failed checks back to them and lets a second agent review. <a href="https://github.com/laaielichter/AgentHaven/blob/main/docs/guides/agents.md">How it works →</a></p></article>
+      <article><h3>Review means reading the whole branch</h3><p class="was">And typing where the mistake is.</p><p><b>The diff, with remarks on lines.</b> Click a line, say what is wrong, and the agent goes on with file, line and text.</p></article>
       <article><h3>A big board floods the context</h3><p class="was">Hundreds of tasks, read in full at every start.</p><p><b>Paged lists, <code>brief</code> and search.</b> 50 short rows per page, a ready queue with “why not ready”, and a digest of what changed since the agent’s last session.</p></article>
       <article><h3>A retry writes twice</h3><p class="was">The same comment or cost lands on the task again.</p><p><b>Idempotency keys.</b> A repeated write with the same <code>requestId</code> gets the first answer and changes nothing.</p></article>
     </div>
   </div>
 </section>
 
-<section class="section alt" id="how">
+<section class="section alt" id="agents">
   <div class="wrap">
-    <p class="kicker">02 · How it works</p>
-    <h2>Three ways in.<br><em>One set of rules.</em></h2>
-    <p class="sub">Every agent joins the same board, whichever way it connects. The rules are the same in all three.</p>
+    <p class="kicker">02 · Start agents <span class="soon">New in 0.12</span></p>
+    <h2>Pick a task. Pick an agent.<br><em>Your checks decide.</em></h2>
+    <p class="sub">AgentHaven runs the agent programs you already have, with your own accounts. Each task gets its own worktree and branch, so several agents can build at once.</p>
+    <div class="feature">
+      <div class="feature-copy">
+        <h3>Red goes back, green goes on</h3>
+        <p>AgentHaven commits the work and runs your checks on it. A failure goes back into the same conversation with the command and its output, up to three times. Only green work is handed in for review.</p>
+        <ul>
+          <li>15 agent programs, or any other through a command of your own</li>
+          <li>Live output; tell a running agent something, or stop it</li>
+          <li>Tokens and cost add up on the task, against the budget you set</li>
+          <li>Ready tasks can start by themselves, and a lead agent can start others if you allow it</li>
+        </ul>
+      </div>
+      <picture>
+        <source srcset="./assets/agent.webp" type="image/webp">
+        <img loading="lazy" src="./assets/agent.png" width="1720" height="1376" alt="The Agent tab of a task: codex got a failing test back, fixed the cause and handed the work in for review after one correction round.">
+      </picture>
+    </div>
+    <div class="feature flip">
+      <div class="feature-copy">
+        <h3>Review the line, not the branch</h3>
+        <p>Open <b>Changes</b>, click a line number and say what is wrong. The agent goes on with the file, the line and your words, and comes back with a new version.</p>
+        <ul>
+          <li>Agents review the same way, with <code>task_diff</code> and remarks</li>
+          <li>A second agent from another vendor can review by itself</li>
+          <li>Changed tests or CI still need a human</li>
+        </ul>
+      </div>
+      <picture>
+        <source srcset="./assets/changes.webp" type="image/webp">
+        <img loading="lazy" src="./assets/changes.png" width="1720" height="1616" alt="The Changes tab of a task: a diff of two files, with a remark on line 7 of retry.js and a button to send the work back.">
+      </picture>
+    </div>
+<pre class="code term" aria-label="Starting agents from the terminal"><span class="c"># a person says which agents may run</span>
+<span class="c">$</span> <span class="k">agenthaven runner add claude</span>
+<span class="c">$</span> <span class="k">agenthaven runner add codex skills=backend</span>
+<span class="c">$</span> <span class="k">agenthaven run task_3f9a</span>                    <span class="c"># the one that fits best takes it</span>
+<span class="c">$</span> <span class="k">agenthaven runner auto=on reviewer=auto</span>     <span class="c"># ready tasks start by themselves</span></pre>
+    <p class="fine">What each agent may do, which programs were tried for real, and what this does not protect you from: <a href="https://github.com/laaielichter/AgentHaven/blob/main/docs/guides/agents.md">starting agents →</a></p>
+  </div>
+</section>
+
+<section class="section" id="how">
+  <div class="wrap">
+    <p class="kicker">03 · How it works</p>
+    <h2>Four ways in.<br><em>One set of rules.</em></h2>
+    <p class="sub">Every agent joins the same board, whichever way it connects. The rules are the same in all four.</p>
     <div class="tabs" data-tabs>
       <div class="tablist" role="tablist" aria-label="Ways to connect">
         <button role="tab" id="tab-mcp" aria-controls="panel-mcp" aria-selected="true">1 · MCP plugin</button>
         <button role="tab" id="tab-md" aria-controls="panel-md" aria-selected="false" tabindex="-1">2 · WORKBOARD.md</button>
         <button role="tab" id="tab-http" aria-controls="panel-http" aria-selected="false" tabindex="-1">3 · HTTP API</button>
+        <button role="tab" id="tab-run" aria-controls="panel-run" aria-selected="false" tabindex="-1">4 · Started for you</button>
       </div>
       <div class="panel" role="tabpanel" id="panel-mcp" aria-labelledby="tab-mcp">
         <div class="panel-copy">
           <h3>For any MCP client</h3>
           <p>The desktop app connects Claude Desktop, Claude Code, Cursor, VS Code with Copilot, Windsurf, Gemini CLI, Codex, LM Studio and Zed by itself at startup (or via <b>Agents → Connect</b>). Your config is kept and backed up. For JetBrains and other MCP clients use <b>Copy MCP Config</b>. For Claude Code, install the <b>plugin</b>: it adds slash commands like <code>/agenthaven:next</code> and makes file claims binding, so Claude Code refuses to edit a file another agent is working on.</p>
           <p>Then ask your agent: <em>“Take the next task from the AgentHaven board.”</em></p>
-          <p class="small">Agents start with 20 core tools such as <code>next_task</code>, <code>brief</code>, <code>report_progress</code>, <code>get_context</code>, <code>ask_question</code>, <code>handoff_task</code> and <code>submit_for_review</code>, and turn on more (<code>run_checks</code>, <code>conflict_radar</code>, file reservations, the landing queue, review, lead, dreaming) from the 63 there are when they need them. <code>list_tasks</code> answers in pages of 50 short rows with a ready queue. Fewer tool descriptions, fewer tokens.</p>
+          <p class="small">Agents start with 20 core tools such as <code>next_task</code>, <code>brief</code>, <code>report_progress</code>, <code>get_context</code>, <code>ask_question</code>, <code>handoff_task</code> and <code>submit_for_review</code>, and turn on more (<code>run_checks</code>, <code>conflict_radar</code>, file reservations, the landing queue, review, lead, dreaming) from the 68 there are when they need them. <code>list_tasks</code> answers in pages of 50 short rows with a ready queue. Fewer tool descriptions, fewer tokens.</p>
         </div>
 <pre class="code" aria-label="Example MCP session"><span class="c"># what an agent sees</span>
 <span class="k">→ next_task</span>
@@ -173,13 +222,28 @@ curl -X POST 127.0.0.1:4777/api/tasks/$ID/progress \
   -H "Content-Type: application/json" \
   -d '{"progress":40,"metrics":{"loss":0.41},"usage":{"costUsd":0.12}}'</pre>
       </div>
+      <div class="panel" role="tabpanel" id="panel-run" aria-labelledby="tab-run" hidden>
+        <div class="panel-copy">
+          <h3>For agents without any setup</h3>
+          <p>An agent that AgentHaven starts needs no plugin and no config. It gets the task, the files, the criteria and the lessons in its first message, and ends with one line that says how it went.</p>
+          <p class="small">AgentHaven ticks the criteria, checks the files it touched against the claim, runs your checks and hands the work in. <a href="https://github.com/laaielichter/AgentHaven/blob/main/docs/guides/agents.md">Starting agents →</a></p>
+        </div>
+<pre class="code" aria-label="The last line of a started agent"><span class="c"># the last line of the agent’s answer</span>
+AGENTHAVEN {"status":"done","criteria":[1,2],
+  "summary":"Retry with exponential backoff",
+  "verified":"npm test: 31 passed"}
+
+<span class="c"># or, when it needs you</span>
+AGENTHAVEN {"status":"question",
+  "question":"Per IP or per merchant key?"}</pre>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="section" id="terminal">
+<section class="section alt" id="terminal">
   <div class="wrap">
-    <p class="kicker">03 · Terminal and automation</p>
+    <p class="kicker">04 · Terminal and automation</p>
     <h2>Work the board<br><em>from any shell.</em></h2>
     <p class="sub">An agent or script without MCP runs <code>agenthaven task</code>. The same ownership, lease, file-claim, review and Guard rules apply, with JSON output and exit codes for scripts.</p>
 <pre class="code term" aria-label="Example terminal session"><span class="c">$</span> <span class="k">agenthaven task ready</span> --agent codex
@@ -217,9 +281,9 @@ Healthy.</pre>
   </div>
 </section>
 
-<section class="section alt" id="safety">
+<section class="section" id="safety">
   <div class="wrap">
-    <p class="kicker">04 · Safety and proof</p>
+    <p class="kicker">05 · Safety and proof</p>
     <h2>Trust the board,<br><em>not the agent.</em></h2>
     <p class="sub">Three things go wrong most when agents share a project. AgentHaven handles them itself.</p>
     <div class="pillars">
@@ -245,9 +309,9 @@ Healthy.</pre>
   </div>
 </section>
 
-<section class="section" id="landing">
+<section class="section alt" id="landing">
   <div class="wrap">
-    <p class="kicker">05 · Landing <span class="soon">New in 0.10</span></p>
+    <p class="kicker">06 · Landing</p>
     <h2>From “done” to merged,<br><em>without a broken target.</em></h2>
     <p class="sub">Worktrees keep agents apart while they work. The landing queue puts their branches together: it merges finished work in a scratch worktree, runs your checks on the merged result and lands only what is green.</p>
 <pre class="code term" aria-label="Example landing session"><span class="c"># output shortened</span>
@@ -288,7 +352,7 @@ Healthy.</pre>
 <section class="section dark" id="dreaming">
   <div class="wrap dream-grid">
     <div>
-      <p class="kicker">06 · Dreaming</p>
+      <p class="kicker">07 · Dreaming</p>
       <h2>Agents that learn<br><em>from the last one.</em></h2>
       <p>Between sessions a dream reads what went wrong: reviews sent back, claims that expired, budgets that ran over, tasks stuck in blocked. It proposes lessons, fix-up tasks and cleanups of stale notes. You apply them with one click.</p>
       <p>Applied lessons come with every task they touch, so the next agent gets them without asking. The built-in dreamer needs no model; connect Claude or any LLM for deeper review.</p>
@@ -305,7 +369,7 @@ Healthy.</pre>
 
 <section class="section alt" id="compare">
   <div class="wrap">
-    <p class="kicker">07 · How it compares</p>
+    <p class="kicker">08 · How it compares</p>
     <h2>Why not just…</h2>
     <div class="table-wrap">
       <table>
@@ -316,8 +380,9 @@ Healthy.</pre>
           <tr><th scope="row">Frees work from a crashed agent</th><td class="y">Leases + stale-work recovery</td><td>—</td><td class="n">No</td><td class="n">No</td></tr>
           <tr><th scope="row">Proof before “done”</th><td class="y">Criteria, review, own test run</td><td>You check</td><td class="n">No</td><td>CI, if set up</td></tr>
           <tr><th scope="row">Puts finished branches together</th><td class="y">Landing queue, checked as merged</td><td>You merge</td><td class="n">No</td><td>A merge queue, if set up</td></tr>
+          <tr><th scope="row">Starts the agent and sends failed checks back to it</th><td class="y">15 agent programs, or your own command</td><td>You do</td><td class="n">No</td><td>Some, for their own agent</td></tr>
           <tr><th scope="row">Where your data lives</th><td class="y">Your computer</td><td>—</td><td>Your repo</td><td>Their cloud</td></tr>
-          <tr><th scope="row">What it does not do</th><td colspan="4">AgentHaven does not run or host models. It coordinates the agents you already use; cloud agents still process data with their own vendor.</td></tr>
+          <tr><th scope="row">What it does not do</th><td colspan="4">AgentHaven does not run or host models. It starts and coordinates the agents you already use; cloud agents still process data with their own vendor.</td></tr>
         </tbody>
       </table>
     </div>
@@ -326,7 +391,7 @@ Healthy.</pre>
 
 <section class="section" id="install">
   <div class="wrap">
-    <p class="kicker">08 · Install</p>
+    <p class="kicker">09 · Install</p>
     <h2>Up and running<br><em>in two minutes.</em></h2>
     <div class="steps">
       <article>
@@ -340,32 +405,32 @@ Healthy.</pre>
         <h3>Connect your agents</h3>
         <p>Choose <b>Agents → Connect</b> and restart that app. In Claude Code, install the plugin:</p>
         <div class="cmd sm"><code>/plugin install agenthaven --marketplace laaielichter/agenthaven</code><button type="button" class="copy" data-copy="/plugin install agenthaven --marketplace laaielichter/agenthaven" aria-label="Copy command">Copy</button></div>
-        <p class="small">Other MCP clients run <code>npx -y github:laaielichter/AgentHaven mcp --agent &lt;name&gt;</code>.</p>
+        <p class="small">Other MCP clients run <code>npx -y agenthaven@latest mcp --agent &lt;name&gt;</code>.</p>
       </article>
       <article>
         <span class="n">3</span>
         <h3>Give them work</h3>
-        <p>Set a goal, add tasks with files and acceptance criteria, and tell each agent:</p>
+        <p>Set a goal and add tasks with files and acceptance criteria. Choose <b>Agent → Start agent</b>, or tell an agent that is already open:</p>
         <p class="quote">“Take the next task from the AgentHaven board.”</p>
       </article>
     </div>
-    <p class="fine center">No desktop app? With Node.js 20+: <code>npx -y github:laaielichter/AgentHaven serve</code>. Data lives in <code>%APPDATA%\AgentHaven</code>, <code>~/Library/Application Support/AgentHaven</code> or <code>~/.local/share/agenthaven</code>.</p>
+    <p class="fine center">No desktop app? With Node.js 20+: <code>npx -y agenthaven@latest serve</code>. Data lives in <code>%APPDATA%\AgentHaven</code>, <code>~/Library/Application Support/AgentHaven</code> or <code>~/.local/share/agenthaven</code>.</p>
   </div>
 </section>
 
 <section class="section alt" id="faq">
   <div class="wrap faq-grid">
     <div>
-      <p class="kicker">09 · FAQ</p>
+      <p class="kicker">10 · FAQ</p>
       <h2>Good questions.</h2>
       <p class="sub">Missing one? <a href="https://github.com/laaielichter/AgentHaven/issues">Ask on GitHub</a>.</p>
     </div>
     <div class="faq">
       <details><summary>Does my code or data leave my computer?</summary><p>AgentHaven itself stores everything locally and its API listens only on <code>127.0.0.1</code>. A cloud agent you connect, such as Claude or Codex, still sends what it reads to its own vendor. You choose which projects an agent can see.</p></details>
       <details><summary>Do I need to be there all the time?</summary><p>No. With no human on the board, agents-only mode lets one agent take the lead: it can close tasks, raise budgets and resolve escalations. Quarantined notes still wait for a human.</p></details>
-      <details><summary>Which agents work with it?</summary><p>Any MCP client (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, Windsurf, Copilot in VS Code, Zed, …), any agent that can edit a Markdown file, and anything that can make an HTTP request.</p></details>
+      <details><summary>Which agents work with it?</summary><p>Any MCP client (Claude Code, Claude Desktop, Codex, Gemini CLI, Cursor, Windsurf, Copilot in VS Code, Zed, …), any agent that can edit a Markdown file, and anything that can make an HTTP request. AgentHaven can also start 15 agent programs itself, or any other through a command of your own.</p></details>
       <details><summary>Is it a replacement for my issue tracker?</summary><p>No. It is the live board for the agents working right now: claims, leases, progress and proof. Keep long-term planning where it is.</p></details>
-      <details><summary>Does it cost anything?</summary><p>No. AgentHaven is free and open source under the MIT license. You pay your model vendors as usual; AgentHaven helps you see and cap that cost per task.</p></details>
+      <details><summary>Does it cost anything?</summary><p>No. AgentHaven is free and open source under the MIT license. The agents it starts run on your own accounts. You pay your model vendors as usual; AgentHaven helps you see and cap that cost per task.</p></details>
       <details><summary>How stable is it?</summary><p>It is alpha. The board, plugin and API are tested on Windows, macOS and Linux in CI, but expect changes between versions. Feedback is very welcome.</p></details>
     </div>
   </div>
@@ -373,7 +438,7 @@ Healthy.</pre>
 
 <section class="section" id="contribute">
   <div class="wrap">
-    <p class="kicker">10 · Contribute</p>
+    <p class="kicker">11 · Contribute</p>
     <h2>Built in the open.<br><em>Come build with us.</em></h2>
     <p class="sub">AgentHaven is young, and there is plenty to do. Every contributor keeps their own commits and is thanked by name in the changelog and the release notes.</p>
     <div class="steps">

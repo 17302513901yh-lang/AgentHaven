@@ -46,6 +46,8 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         run: |
           npm install -g npm@11
+          # Only the desktop app uses these (electron-updater); the CLI and MCP server need no packages.
+          npm pkg delete dependencies devDependencies overrides main
           if npm publish --provenance --access public 2> publish.log; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           elif grep -qE 'E401|E403|ENEEDAUTH|E404|OIDC|trusted publish' publish.log; then

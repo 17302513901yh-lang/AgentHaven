@@ -1,5 +1,5 @@
 'use strict';
-// MCP tools for reservations, stale work, the archive, links and landing, and the
+// MCP tools for reservations, stale work, the archive, links, landing, runs and diffs, and the
 // `requestId` idempotency key on every write tool. Registered from mcp.js.
 const idempotency = require('./idempotency');
 const reservations = require('./reservations');
@@ -12,6 +12,8 @@ const decisions = require('./decisions');
 const simulation = require('./simulate');
 const history = require('./timeline');
 const landing = require('./landing');
+const runner = require('./runner');
+const diff = require('./diff');
 
 const str = (description) => ({ type: 'string', description });
 const list = (description) => ({ type: 'array', items: { type: 'string' }, description });
@@ -77,13 +79,28 @@ const EXTRA = [
   { name: 'landing_forecast', description: 'Before you merge or submit: which branches in flight will collide and who should land first. Trial-merges every pair (uncommitted edits included) and compares the functions and classes each changes: conflict, breaks (one uses a symbol the other removed or renamed), dependency (removed root package versus added import), signature, same-symbol or same-file, with a landing order.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 2, maximum: landing.LIMITS.forecast, description: 'Branches to compare, most recently active first (default 20)' } } },
     run: (s, a) => landing.forecast(s, { limit: a.limit }) },
+  { name: 'run_agent', description: 'Start another agent (Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Copilot, Cursor or any command a person added) on an open task, in its own git worktree and in the background. It gets the task as text; AgentHaven commits its work, runs the checks, sends failures back to it and submits. Follow it with list_runs. A person decides which agents may be started and by whom.',
+    inputSchema: { type: 'object', properties: { task: str('Task id, open and unclaimed (or in review, with review)'), agent: str('Which of the agents in list_runs to start; omit to let AgentHaven choose one that fits'), prompt: str('Extra guidance for this run, on top of the task'), review: { type: 'boolean', description: 'Let the agent review the submitted work instead of doing the task' } }, required: ['task'] },
+    run: (s, a, actor) => (a.review ? runner.startReview(s, a.task, { actor, agent: a.agent }) : runner.start(s, a.task, { actor, agent: a.agent, prompt: a.prompt })) },
+  { name: 'list_runs', description: 'Agents that AgentHaven started: what each works on, how it goes, tokens and cost, newest first, and which agents can be started. With `run`: one run and its output; pass the `next` it answers as `after` to read on.',
+    inputSchema: { type: 'object', properties: { run: str('Run id, for one run with its output'), task: str('Only runs on this task'), open: { type: 'boolean', description: 'Only runs that have not ended' }, after: { type: 'integer', minimum: 0, description: 'With run: output from this line on' }, limit: { type: 'integer', minimum: 1, maximum: runner.LIMITS.runs, description: 'Runs (default 20), or output lines (default 100)' } } },
+    run: (s, a) => { if (a.run) return runner.show(s, a.run, { after: a.after, limit: a.limit }); const { agents, start, auto, reviewer } = runner.describe(s); return { ...runner.list(s, { task: a.task, open: a.open, limit: a.limit }), agents: agents.map(({ name, label, model, skills, found }) => ({ name, label, model, skills, found })), start, auto, reviewer }; } },
+  { name: 'tell_run', description: 'Say something to a run you may steer: new guidance, a correction, an answer. A working agent gets it when its turn ends; one that stopped or gave up goes on with it in the same conversation.',
+    inputSchema: { type: 'object', properties: { run: str('Run id'), text: str('What the agent should do') }, required: ['run', 'text'] },
+    run: (s, a, actor) => runner.tell(s, a.run, { actor, text: a.text }) },
+  { name: 'stop_run', description: 'Stop a run you started (the lead and people may stop any). Its task goes back to the board; what it did so far stays in the worktree.',
+    inputSchema: { type: 'object', properties: { run: str('Run id') }, required: ['run'] },
+    run: (s, a, actor) => runner.stop(s, a.run, { actor }) },
+  { name: 'task_diff', description: 'What a task changed: per file the status, lines added and removed, and the patch. While work is in review this is the submitted commit. Read it before review_task, and put remarks on lines there.',
+    inputSchema: { type: 'object', properties: { ...id, file: str('Only this file (more room for a large patch)'), stat: { type: 'boolean', description: 'Only the list of files with counts, no patches' } }, required: ['id'] },
+    run: (s, a) => diff.taskDiff(s, a.id, { file: a.file, stat: a.stat }) },
 ];
 
 // Tools that write: each takes an optional requestId. Only `inbox` and `brief`, which
 // read and move the agent's own cursor, do not (a test keeps this list complete).
 const WRITES = ['create_task', 'claim_task', 'next_task', 'update_task', 'report_progress', 'check_criterion', 'comment_task', 'send_message', 'add_note',
   'ask_question', 'answer_question', 'handoff_task', 'submit_for_review', 'review_task', 'split_task', 'delete_task',
-  'reserve_files', 'release_files', 'archive_task', 'restore_task', 'link_tasks', 'land_task', 'run_landing',
+  'reserve_files', 'release_files', 'archive_task', 'restore_task', 'link_tasks', 'land_task', 'run_landing', 'run_agent', 'tell_run', 'stop_run',
   'take_lead', 'set_goal', 'resolve_escalation', 'create_worktree', 'check_scope', 'run_checks', 'heartbeat', 'register_agent', 'submit_dream', 'import_board'];
 const CURSOR_READS = ['inbox', 'brief'];
 
@@ -91,11 +108,13 @@ function register({ TOOLS, PROFILES, READ_ONLY, IDEMPOTENT }) {
   if (TOOLS.some((t) => t.name === 'reserve_files')) return;
   TOOLS.push(...EXTRA);
   PROFILES.code.push('reserve_files', 'release_files', 'list_reservations', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
-  PROFILES.review.push('landing_queue', 'landing_forecast');
+  PROFILES.code.push('task_diff');
+  PROFILES.review.push('landing_queue', 'landing_forecast', 'task_diff');
+  PROFILES.run = ['run_agent', 'list_runs', 'tell_run', 'stop_run', 'task_diff', 'match_agents'];
   PROFILES.plan.push('simulate_project', 'link_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'list_archive', 'landing_forecast');
   PROFILES.team.push('timeline', 'list_reservations', 'stale_tasks');
-  PROFILES.lead.push('decision_queue', 'timeline', 'simulate_project', 'stale_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast');
-  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'find_duplicates', 'agent_performance', 'match_agents', 'decision_queue', 'simulate_project', 'timeline', 'landing_queue', 'landing_forecast']) READ_ONLY.add(name);
+  PROFILES.lead.push('decision_queue', 'timeline', 'simulate_project', 'stale_tasks', 'find_duplicates', 'agent_performance', 'match_agents', 'archive_task', 'restore_task', 'list_archive', 'release_files', 'land_task', 'run_landing', 'landing_queue', 'landing_forecast', 'run_agent', 'list_runs', 'tell_run', 'stop_run', 'task_diff');
+  for (const name of ['list_reservations', 'stale_tasks', 'list_archive', 'find_duplicates', 'agent_performance', 'match_agents', 'decision_queue', 'simulate_project', 'timeline', 'landing_queue', 'landing_forecast', 'list_runs', 'task_diff']) READ_ONLY.add(name);
   for (const name of ['release_files', 'link_tasks', 'land_task']) IDEMPOTENT.add(name); // queueing a queued task answers with its place
 
   const create = TOOLS.find((t) => t.name === 'create_task');

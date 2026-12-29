@@ -2,11 +2,12 @@
 // The decisions that wait for a person (or the lead), in one list.
 //
 // An agent team stops on questions, reviews, budgets, escalations, quarantined
-// notes and a landing queue that cannot go on. Each has its own place on the
+// notes, runs that gave up and a landing queue that cannot go on. Each has its own place on the
 // board; this puts them together, one entry per task however many things are open
 // on it, with the ones that hold up the most work first. It reads only: every
 // entry says which existing call decides it.
 const { Store, ValidationError } = require('./store');
+const runner = require('./runner');
 
 const LIMITS = { page: 20, max: 100, text: 500 };
 const clip = (s, n = LIMITS.text) => { const t = String(s ?? ''); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -61,6 +62,8 @@ function decisions(store, { limit = LIMITS.page } = {}) {
       add(t.updatedAt, { kind: 'review', text: human ? 'Changes protected paths: only a person may approve' : 'Ready for review', humanOnly: human, ...reviewOf(data, t), decide: 'review_task' });
     }
     if (t.escalated) add(t.escalated.at, { kind: 'escalation', text: clip(t.escalated.reason), decide: 'resolve_escalation' });
+    const gone = t.escalated ? null : runner.gaveUp(store, data, t);
+    if (gone) add(gone.endedAt, { kind: 'run', run: gone.id, from: gone.name || gone.agent, text: clip(`${gone.name || gone.agent} stopped without finishing: ${gone.why}`), decide: 'start another agent on it (run_agent), change the task, or do it yourself' });
     if (needs.length) list.push({ task: { id: t.id, title: t.title, status: t.status, priority: t.priority, assignee: t.assignee, version: t.version }, blocks: blocks(t.id), since, needs });
   }
   const lastRun = data.landing?.runs?.at(-1);

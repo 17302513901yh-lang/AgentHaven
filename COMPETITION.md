@@ -64,6 +64,19 @@ The second column identifies the mechanism or scope to evaluate. The third gives
 | [LangGraph](https://docs.langchain.com/oss/python/langgraph/persistence) | Checkpoint replay | 127. Resume reruns a non-idempotent step<br>128. A partial checkpoint replaces a valid one<br>129. A fork inherits decisions from the wrong revision |
 | [A2A](https://a2a-protocol.org/v1.0.1/topics/key-concepts/) | Task and artifact lifecycle | 130. A task requires user input yet appears active<br>131. An artifact is delivered without provenance<br>132. A remote cancellation is assumed successful without confirmation |
 
+## Where the leaders were ahead, 29 December 2026
+
+Read from their public documentation; none of these products was tested. AgentHaven kept the board, but a person still had to start every agent.
+
+| Leaders that do it | What AgentHaven lacked | What it does now |
+|---|---|---|
+| [Agent Orchestrator](https://github.com/ComposioHQ/agent-orchestrator), [Claude Squad](https://github.com/smtg-ai/claude-squad), [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) | Starting an agent per task in its own worktree | `run_agent`, 15 agent programs and any command of your own, through the same claims, budgets and gates as agents that come by themselves |
+| Agent Orchestrator | Routing failed checks and review remarks back to the agent | Back into the same conversation, before the work is handed in; landing conflicts too |
+| Vibe Kanban | Reading a diff with comments on lines | *Changes* for people, `task_diff` and `remarks` for agents, with the quoted line |
+| MCP clients on protocol 2026-07-28 | Tools by URL, requests without a session | `/mcp`, both generations of the protocol |
+
+Still open: a sandbox per agent (AgentHaven relies on the agent program's own permission mode), cost of agents it did not start, and agents on other computers.
+
 ## Local audit and remaining risks
 
 ReversePort 1.40.0 scan of src at the baseline found 31 JS files, 575,094 bytes, no truncation. Source review then traced the scheduling, context, reservation, lease and landing paths. The scanner inventories files, it does not prove runtime behavior.

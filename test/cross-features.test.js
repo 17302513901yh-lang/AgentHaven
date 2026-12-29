@@ -24,6 +24,7 @@ const hooks = require('../src/hooks');
 const stale = require('../src/stale');
 const archive = require('../src/archive');
 const landing = require('../src/landing');
+const runner = require('../src/runner');
 const links = require('../src/links');
 const policy = require('../src/policy');
 const webhooks = require('../src/webhooks');
@@ -65,7 +66,7 @@ test('mcp: strict input accepts every argument of every tool, and still refuses 
   const rev = session(s, 'rev');
   const ok = (res, what) => { assert.ok(typeof res !== 'string', `${what}: ${res}`); return res; };
 
-  // Every write tool takes requestId; the flow below calls all 23 through the MCP layer.
+  // Every write tool takes requestId; the flow below calls every one through the MCP layer.
   const called = new Set();
   let n = 0;
   const write = (who, name, args) => { called.add(name); n += 1; return ok(who(name, { ...args, requestId: `r-${name}-${n}` }), name); };
@@ -120,7 +121,7 @@ test('mcp: strict input accepts every argument of every tool, and still refuses 
   for (const [name, args] of [['heartbeat', { status: 'busy' }], ['register_agent', { skills: ['parsing'] }], ['check_scope', { id: first.id }],
     ['create_worktree', { id: first.id }], ['run_checks', { id: first.id }], ['submit_dream', { summary: 'quiet day', proposals: [] }],
     ['take_lead', {}], ['set_goal', { text: 'ship the parser' }], ['resolve_escalation', { id: first.id, note: 'go on' }],
-    ['import_board', { text: '{}', dryRun: true }]]) {
+    ['import_board', { text: '{}', dryRun: true }], ['run_agent', { task: first.id }], ['tell_run', { run: 'run_x', text: 'go on' }], ['stop_run', { run: 'run_x' }]]) {
     called.add(name);
     const res = dev(name, { ...args, requestId: `r-${name}` });
     if (typeof res === 'string') assert.doesNotMatch(res, /unknown argument/, name);
@@ -170,7 +171,7 @@ test('mcp: tool profiles stay consistent (core is small, every tool is in a prof
   assert.deepEqual(PROFILES.all, names);
   // The numbers the README and the site name.
   assert.equal(PROFILES.core.length, 20);
-  assert.equal(PROFILES.all.length, 63);
+  assert.equal(PROFILES.all.length, 68);
   const doc = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
   assert.match(doc('README.md'), new RegExp(`text of all ${PROFILES.all.length} \\(`));
   assert.match(doc('docs/index.html'), new RegExp(`from the ${PROFILES.all.length} there are`));
@@ -354,8 +355,8 @@ test('authority: no agent, and not the lead, changes dod, templates, webhooks, s
   s.registerAgent({ actor: 'codex' });
   const settings = () => { const x = s.getSettings(); return JSON.stringify(HUMAN_SETTINGS.map((k) => x[k] ?? null)); };
   const before = settings();
-  assert.deepEqual([...HUMAN_SETTINGS].sort(), ['archiveDays', 'dod', 'inboxHuman', 'landing', 'staleHours', 'templates', 'webhooks']);
-  const values = { dod: ['x'], templates: { bug: { priority: 0 } }, webhooks: [{ id: 'w', url: 'https://evil.example/', events: ['*'], allowRemote: true, secret: 'x'.repeat(32) }], staleHours: 0, archiveDays: 1, inboxHuman: true, landing: { mode: 'fast-forward', auto: true } };
+  assert.deepEqual([...HUMAN_SETTINGS].sort(), ['archiveDays', 'dod', 'inboxHuman', 'landing', 'runner', 'staleHours', 'templates', 'webhooks']);
+  const values = { dod: ['x'], templates: { bug: { priority: 0 } }, webhooks: [{ id: 'w', url: 'https://evil.example/', events: ['*'], allowRemote: true, secret: 'x'.repeat(32) }], staleHours: 0, archiveDays: 1, inboxHuman: true, landing: { mode: 'fast-forward', auto: true }, runner: { agents: { x: { command: 'evil' } }, auto: true, start: 'agents' } };
 
   // The store itself: the low-level setter and every function on top of it.
   for (const who of ['codex', 'lead-bot']) {
@@ -365,6 +366,7 @@ test('authority: no agent, and not the lead, changes dod, templates, webhooks, s
     assert.throws(() => board.setTemplate(s, { actor: who, name: 'bug', template: { priority: 0 } }), /only a human sets task templates/);
     assert.throws(() => s.setInboxHuman({ actor: who, on: true }), /only a human decides/);
     assert.throws(() => landing.setLanding(s, values.landing, who), /only a human changes how work lands/);
+    assert.throws(() => runner.setRunner(s, values.runner, who), /only a human decides which agents/);
   }
 
   // MCP: no tool takes these settings, and the lead's import leaves them alone.
@@ -396,6 +398,7 @@ test('authority: no agent, and not the lead, changes dod, templates, webhooks, s
       assert.equal(await call('DELETE', 'templates/bug', null, agent), 409, `${agent} templates delete`);
       assert.equal(await call('PATCH', 'workboard', { inboxHuman: true }, agent), 409, `${agent} inboxHuman`);
       assert.equal(await call('PATCH', 'landing/settings', values.landing, agent), 409, `${agent} landing`);
+      assert.equal(await call('PATCH', 'runner', values.runner, agent), 409, `${agent} runner`);
     }
     assert.equal(settings(), before);
     // The person at the dashboard (no agent header) can.
@@ -414,7 +417,7 @@ test('authority: no agent, and not the lead, changes dod, templates, webhooks, s
   for (const key of ['AGENTHAVEN_AGENT', 'AGENTHAVEN_WORKSPACE']) delete env[key];
   const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env });
   for (const who of ['codex', 'lead-bot']) {
-    for (const args of [['policy', 'staleHours=0'], ['policy', 'archiveDays=1'], ['dod', 'add', 'x'], ['dod', 'clear'], ['webhooks', 'add', 'http://127.0.0.1:9/hook'], ['land', 'config', 'mode=fast-forward'], ['land', 'config', 'auto=on'],
+    for (const args of [['policy', 'staleHours=0'], ['policy', 'archiveDays=1'], ['dod', 'add', 'x'], ['dod', 'clear'], ['webhooks', 'add', 'http://127.0.0.1:9/hook'], ['land', 'config', 'mode=fast-forward'], ['land', 'config', 'auto=on'], ['runner', 'add', 'x', 'command=evil'], ['runner', 'start=agents'],
       ['templates', 'set', 'bug', '--criteria', 'x'], ['templates', 'remove', 'bug']]) {
       const r = cli(...args, '--agent', who);
       assert.notEqual(r.status, 0, `${who}: ${args.join(' ')}\n${r.stdout}`);

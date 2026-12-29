@@ -2,13 +2,14 @@
 
 <h1 align="center">AgentHaven</h1>
 
-<p align="center"><b>One local work board and MCP server for AI agents from every vendor.<br>Claude, Codex, Gemini, Cursor, Copilot and your scripts on one project, without overwriting each other’s work.</b></p>
+<p align="center"><b>Start, coordinate and review AI coding agents from every vendor, on one local board.<br>Claude Code, Codex, Gemini CLI, OpenCode, Copilot, Cursor and your scripts on one project, without overwriting each other’s work.</b></p>
 
 <p align="center">
   <a href="https://laaielichter.github.io/AgentHaven/">Website</a> ·
   <a href="https://github.com/laaielichter/AgentHaven/releases/latest">Download</a> ·
   <a href="#quickstart">Quickstart</a> ·
-  <a href="#three-ways-for-agents-to-join">Connect an agent</a>
+  <a href="#let-agenthaven-start-the-agents">Start agents</a> ·
+  <a href="#four-ways-for-agents-to-join">Connect an agent</a>
 </p>
 
 <p align="center">
@@ -18,15 +19,17 @@
 <p align="center">
   <a href="https://github.com/laaielichter/AgentHaven/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/laaielichter/AgentHaven/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/laaielichter/AgentHaven/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/laaielichter/AgentHaven?include_prereleases&label=release"></a>
+  <a href="https://www.npmjs.com/package/agenthaven"><img alt="npm" src="https://img.shields.io/npm/v/agenthaven?label=npm"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <a href="https://github.com/laaielichter/AgentHaven/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/laaielichter/AgentHaven?style=social"></a>
   <img alt="MCP server" src="https://img.shields.io/badge/MCP-server-8A2BE2">
+  <img alt="npm dependencies: 0" src="https://img.shields.io/badge/npm%20dependencies-0-success">
   <img alt="Windows and macOS" src="https://img.shields.io/badge/app-Windows%20%7C%20macOS-informational">
 </p>
 
 <p align="center">
-  <img src="docs/assets/dashboard.png" alt="The AgentHaven dashboard: a goal bar, a board with To do, Doing, Blocked, Review and Done columns, tasks claimed by codex, cursor, claude, gemini and a training job with progress, cost and file claims, and an inbox with a question from codex" width="900">
-  <br><sub>The real dashboard: five agents from four vendors on one board.</sub>
+  <img src="docs/assets/demo.gif" alt="A recording of the AgentHaven dashboard: Claude and Codex are each started on a task, a failed check goes back to Codex, the change is reviewed and approved. The dashboard shows a goal, a board with To do, Doing, Blocked, Review and Done columns, and what waits for you" width="900">
+  <br><sub>The real dashboard, recorded with an example project and two scripted agents.</sub>
 </p>
 
 AgentHaven is a local work board where people and AI agents from every vendor work on one project together: Claude, Codex, Gemini, Copilot, Cursor, Windsurf, local models, scripts and training jobs. It shows what needs to be done, who is working on it, what each task waits on, what it costs, and what context the next agent needs. The board enforces the rules, so no agent has to be trusted to behave.
@@ -38,7 +41,7 @@ AgentHaven is a local work board where people and AI agents from every vendor wo
 With Node.js 20 or later:
 
 ```sh
-npx -y github:laaielichter/AgentHaven serve
+npx -y agenthaven@latest serve
 ```
 
 Open the dashboard at <http://127.0.0.1:4777>, set a goal and add a few tasks. Then connect an agent.
@@ -54,13 +57,13 @@ On Claude Code before 2.1.275, use `/plugin marketplace add laaielichter/AgentHa
 **Any other MCP client** (Codex, Gemini CLI, Cursor, VS Code, Zed, …) runs the same plugin with `npx`:
 
 ```sh
-npx -y github:laaielichter/AgentHaven mcp --agent codex
+npx -y agenthaven@latest mcp --agent codex
 ```
 
 and ask it: *"Take the next task from the AgentHaven board."* Or connect every agent app on your computer at once:
 
 ```sh
-npx -y github:laaielichter/AgentHaven connect
+npx -y agenthaven@latest connect
 ```
 
 Prefer an app? The [desktop app](#install) connects your agent apps by itself.
@@ -92,7 +95,7 @@ For manual configuration, see the [MCP client setup guide](docs/guides/clients.m
 | A blocked or review task whose agent is gone holds its files forever | **Stale-work recovery**: after 72 hours (configurable) the files are given back, the task keeps its reason and its author, and the lead or a human is told |
 | A board with hundreds of tasks fills an agent's context | **Paged lists and a ready queue**: `list_tasks` answers with 50 short rows and says for every other task why it cannot start; `brief` sums up what changed since the agent's last session; `search_tasks` finds the rest |
 | A retried call writes the same comment or cost twice | **Idempotency keys**: a repeated write with the same `requestId` (or `Idempotency-Key` header) gets the first answer and changes nothing |
-| Each vendor has its own tooling | **Three ways in**: the MCP plugin, a shared `WORKBOARD.md` any agent can edit, and a local HTTP API for scripts; `agenthaven task ...` does the same from any shell |
+| Each vendor has its own tooling | **Four ways in**: the MCP plugin, a shared `WORKBOARD.md` any agent can edit, a local HTTP API for scripts, or [started by AgentHaven](#let-agenthaven-start-the-agents) without any setup; `agenthaven task ...` does the same from any shell |
 
 
 ## Status
@@ -108,7 +111,7 @@ Unsigned builds: on Windows choose *More info → Run anyway*; on macOS right-cl
 
 The **Connect agents** button in the dashboard header shows every app and its state, with *Connect*, *Reconnect* and *Disconnect*, and a switch to turn the automatic connection off. An app you disconnect stays disconnected. From a terminal: `agenthaven connect` (all installed apps), `agenthaven connect cursor codex`, `agenthaven connect --list`, `agenthaven connect --off cursor`. For JetBrains and other MCP clients use *Agents → Copy MCP Config*.
 
-**Without the app (Node.js 20+)**, from a clone of this repository (or replace `node bin/agenthaven.js` with `npx -y github:laaielichter/AgentHaven`):
+**Without the app (Node.js 20+)**, from a clone of this repository (or replace `node bin/agenthaven.js` with `npx -y agenthaven@latest`):
 
 ```sh
 node bin/agenthaven.js --version             # print the AgentHaven version
@@ -118,15 +121,40 @@ node bin/agenthaven.js task ready --agent me # the tasks you can start now (see 
 node bin/agenthaven.js doctor                # check the workspace and the install; every finding says how to fix it
 node bin/agenthaven.js config --agent claude # MCP config snippet for your agent
 node bin/agenthaven.js mcp --agent claude    # the plugin itself (stdio)
+node bin/agenthaven.js config --http --agent codex # the same tools by URL, for agents that take a URL
 ```
 
-## Three ways for agents to join
+## Let AgentHaven start the agents
+
+Open a task, choose *Agent → Start agent*, and AgentHaven runs the agent program you already have, in a worktree of its own: Claude Code, Codex, Gemini CLI, Qwen Code, OpenCode, Kilo Code, Mistral Vibe, Crush, GitHub Copilot CLI, Cursor CLI, Goose, Amp, Cline, Aider, Grok, or any other through a command of your own.
+
+```sh
+agenthaven runner add claude                  # a person says which agents may run
+agenthaven runner add codex skills=backend
+agenthaven run task_3f9a                      # the one that fits best takes it; with=codex picks one
+agenthaven runner auto=on reviewer=auto       # ready tasks start by themselves, another agent reviews
+```
+
+| Red goes back to the agent, green goes on | Click a line, say what is wrong |
+|---|---|
+| <img src="docs/assets/agent.png" alt="The Agent tab of a task: codex got a failing test back, fixed the cause and handed the work in for review" width="430"> | <img src="docs/assets/changes.png" alt="The Changes tab of a task: a diff with a remark on a line and a button to send the work back" width="430"> |
+
+- **Your checks decide, not the agent.** AgentHaven commits the work, runs your checks on it and sends a failure back into the same conversation, up to three times. Only green work is handed in.
+- **Review the change, line by line.** *Changes* shows the diff; click a line number, say what is wrong, and the agent gets each remark with its file and line. Agents review the same way (`task_diff`, `review_task` with `remarks`).
+- **Watch, steer, stop.** Live output in the dashboard, `agenthaven runs <run id> follow`, or `list_runs`; tell a running agent something and it reads it after its turn.
+- **Tokens and cost add themselves up** on the task when the program reports them, against the budget you set.
+- **Agents can start agents** (`run_agent`), if you allow it: a lead plans with one model and lets others build.
+
+What each agent may do, which ones were tried with the real program, and what this does not protect you from: [starting agents](docs/guides/agents.md).
+
+## Four ways for agents to join
 
 **1. MCP plugin** (any MCP client). The plugin recognises the client, shows its vendor on the board and gives every session its own board name: two Claude Code windows become `claude-code` and `claude-code#2`, with their own claims.
 
+- **By command or by URL.** `agenthaven mcp` speaks stdio; while `agenthaven serve` runs, the same tools are at `http://127.0.0.1:4777/mcp?agent=<name>` (Streamable HTTP) for frameworks and clients that take a URL. Both speak MCP `2026-07-28` and every earlier version. [How to connect](docs/guides/clients.md#over-http-with-a-url).
 - **Resume across clients**. Use `agenthaven task resume <id> --json`, MCP `get_context {"id":"task_…","resume":true}` or `GET /api/tasks/:id/context?resume=true` to read [the same local snapshot](docs/resume.md). Skill handoffs now look for every required skill and check reservations before choosing a recipient.
-- **Core tools first.** A session starts with the 20 tools of the work loop: `inbox`, `next_task`, `get_context`, `get_task`, `list_tasks`, `create_task`, `claim_task`, `report_progress`, `check_criterion`, `update_task`, `submit_for_review`, `handoff_task`, `ask_question`, `answer_question`, `comment_task`, `send_message`, `add_note`, `search_notes`, `brief` and `enable_tools`. That is under half the tool-description text of all 63 (19 kB instead of 50 kB in `tools/list`).
-- **More on demand.** `enable_tools` adds a profile, and the client is told the tool list changed: `code` (`create_worktree`, `check_scope`, `conflict_radar`, `run_checks`, `file_claims`, `reserve_files`, `release_files`, `list_reservations`, `land_task`, `run_landing`, `landing_queue`, `landing_forecast`), `review` (`review_task`), `plan` (`simulate_project`, `split_task`, `delete_task`, `board_summary`, `list_agents`, `search_tasks`, `list_templates`, `link_tasks`, `find_duplicates`, `agent_performance`, `match_agents`, `archive_task`, `list_archive`), `team` (`timeline`, presence, `events`, `recent_activity`, `heartbeat`, `doctor`, `stale_tasks`), `lead` (`decision_queue`, `take_lead`, `set_goal`, `resolve_escalation`, `export_board`, `import_board`, `restore_task`), `dream` (`dream_digest`, `submit_dream`, `list_dreams`) or `all`. Profiles also follow the role: the lead gets `lead`, an agent with the skill `review` gets `review`, and `code` is on once a repository is set. Start with more using `--tools code,review` or `--tools all` (or `AGENTHAVEN_TOOLS`), for clients that do not refresh their tool list.
+- **Core tools first.** A session starts with the 20 tools of the work loop: `inbox`, `next_task`, `get_context`, `get_task`, `list_tasks`, `create_task`, `claim_task`, `report_progress`, `check_criterion`, `update_task`, `submit_for_review`, `handoff_task`, `ask_question`, `answer_question`, `comment_task`, `send_message`, `add_note`, `search_notes`, `brief` and `enable_tools`. That is under half the tool-description text of all 68 (19 kB instead of 54 kB in `tools/list`).
+- **More on demand.** `enable_tools` adds a profile, and the client is told the tool list changed: `code` (`create_worktree`, `check_scope`, `conflict_radar`, `run_checks`, `file_claims`, `reserve_files`, `release_files`, `list_reservations`, `land_task`, `run_landing`, `landing_queue`, `landing_forecast`), `run` (`run_agent`, `list_runs`, `tell_run`, `stop_run`, `task_diff`), `review` (`review_task`, `task_diff`), `plan` (`simulate_project`, `split_task`, `delete_task`, `board_summary`, `list_agents`, `search_tasks`, `list_templates`, `link_tasks`, `find_duplicates`, `agent_performance`, `match_agents`, `archive_task`, `list_archive`), `team` (`timeline`, presence, `events`, `recent_activity`, `heartbeat`, `doctor`, `stale_tasks`), `lead` (`decision_queue`, `take_lead`, `set_goal`, `resolve_escalation`, `export_board`, `import_board`, `restore_task`), `dream` (`dream_digest`, `submit_dream`, `list_dreams`) or `all`. Profiles also follow the role: the lead gets `lead`, an agent with the skill `review` gets `review`, and `code` is on once a repository is set. Start with more using `--tools code,review` or `--tools all` (or `AGENTHAVEN_TOOLS`), for clients that do not refresh their tool list.
 - **Browse tool profiles.** Run `agenthaven tools` to list every profile and its tools, or `agenthaven tools code` to see the descriptions for the tools in `code`. Both commands work without starting an MCP server.
 - **Annotations.** Read-only tools are marked as such, so clients can run them without asking; `delete_task` is marked destructive.
 - **Compact results.** Results are compact JSON (about 30% fewer tokens than indented JSON), plus `structuredContent` for clients on MCP 2025-06-18 or later.
@@ -174,6 +202,8 @@ For a five-minute shared-file walkthrough, try [Two agents, one board](examples/
 [Complete HTTP API reference](docs/api.md): every route, actor and workspace rules, version conflicts, and a tested curl task cycle.
 
 Other routes: `GET /api/tasks`, `GET|PATCH|DELETE /api/tasks/:id`, `POST /api/tasks/:id/{claim,handoff,criteria,submit,review,comments}`, `GET|POST /api/agents`, `POST /api/heartbeat`, `GET /api/events?since=`, `GET /api/stats`, `GET|POST /api/dreams`, `GET /api/dreams/digest`, `POST /api/dreams/submit`, `POST /api/dreams/proposals/:id/{apply,dismiss}`, `PATCH /api/dreams/settings`, `GET /api/search`, `GET /api/brief`, `GET|POST /api/reservations`, `GET /api/stale`, `GET /api/archive`, `GET|PATCH /api/policy`, `GET|PUT /api/webhooks`, `GET /api/templates` and the live stream `GET /api/stream`. `GET /api/tasks` answers in pages when called with `limit`, `cursor`, `ready` or `fields`, and a write with an `Idempotency-Key` header is applied once.
+
+**4. Started by AgentHaven**, without any plugin: see [above](#let-agenthaven-start-the-agents).
 
 ## Working from the terminal
 
@@ -257,7 +287,7 @@ These features target the failure modes that research on multi-agent systems kee
 - **Review routing and quorum**: `submit_for_review` needs `verification` (what you ran and what came out). The reviewer is picked from online agents with the skill `review`, unless you name one. `reviewsRequired` asks for more approvals.
 - **Duplicate work** (`find_duplicates`, `agenthaven task duplicates`, `GET /api/duplicates`): `create_task` names tasks on the board that look like the same work, and with `unique: true` it refuses instead, also when two agents add the same task at the same moment. Claiming or getting a task says when another agent is already on something alike. It compares words on your own computer, without a model: rare words count most, and other files or other numbers in the title mean different work. It is a hint, not a verdict. On the 249 pull request titles of this repository it reported 10 pairs: 8 were the same work, 1 was a CLI fix and its API twin, 1 was a false alarm; it also misses pairs that share few words.
 - **One list of decisions** (`decision_queue`, `agenthaven decisions`, `GET /api/decisions`, *Waiting for you* in the dashboard): questions, reviews, budgets, escalations, quarantined notes and a stopped landing queue, one entry per task, with what holds up the most work first. In the dashboard you answer, approve, send back, raise a budget or resolve right there; the inbox keeps only the messages.
-- **Desktop notifications**: the desktop app tells you when an agent asks you something, a review waits for a person, a task escalates, a budget is spent or the landing queue stops. At most one per task at a time; a click opens the task, and *File → Desktop Notifications* turns them off.
+- **Desktop notifications**: the desktop app tells you when an agent asks you something, a review waits for a person, a task escalates, a budget is spent, an agent gives up or the landing queue stops. At most one per task at a time; a click opens the task, and *File → Desktop Notifications* turns them off.
 - **Forecast** (`simulate_project`, `agenthaven simulate`, *Forecast* in the dashboard): plays the open work forward with teams of different sizes, with dependencies, files in use and how long this kind of work took before, and names the smallest team that is about as fast as the best. It says when the numbers are a guess, and it starts nobody.
 - **Timeline** (`timeline`, `agenthaven timeline [<task>]`, *Timeline* in the dashboard): who worked on what and when and how it ended, or one task step by step with checks, reviews, handoffs and landing.
 - **Who does what well** (`agent_performance`, `match_agents`; `agenthaven performance`, `agenthaven match <task>`): per agent and kind of work, how often work was accepted at once, needed corrections, broke the target or stalled, with median time and cost. The scores come from this board's log, not from what an agent says about itself. Few results are pulled towards the average, and a result is compared with what everyone achieves in the same area. `match_agents` ranks who may take a task now and says why, and also when the evidence is too thin. It assigns nothing and calls no model. In a simulation with three agents that get 85%, 65% and 50% of their work accepted at once, it suggested the best one on 35% of 200 boards after 2 results per agent (no better than chance), 63% after 5, 81% after 10 and 92% after 20: give it time before you rely on it.
@@ -330,13 +360,14 @@ Data is stored locally in `%APPDATA%\AgentHaven` (Windows), `~/Library/Applicati
 
 | | AgentHaven | One agent at a time | A shared `TODO.md` | Issue tracker |
 |---|---|---|---|---|
-| Agents from different vendors | Yes: MCP, a Markdown file or HTTP | No | Yes | Through each vendor's tools |
+| Agents from different vendors | Yes: MCP (command or URL), a Markdown file or HTTP | No | Yes | Through each vendor's tools |
 | Stops two agents editing the same files | File claims and git scope | Nothing to stop | No | No |
 | Frees work from a crashed agent | Leases | n/a | No | No |
 | Proof before "done" | Criteria, review by another agent, and its own test run | You check | No | CI, if set up |
+| Starts the agent and sends failed checks back to it | Yes, for 15 agent programs and your own | You do | No | Some, for their own agent |
 | Where the data lives | Your computer | n/a | Your repo | Their cloud |
 
-AgentHaven does not run or host models. It coordinates the agents you already use; a cloud agent still sends what it reads to its own vendor.
+AgentHaven does not run or host models. It starts and coordinates the agents you already use; a cloud agent still sends what it reads to its own vendor.
 
 ## FAQ
 

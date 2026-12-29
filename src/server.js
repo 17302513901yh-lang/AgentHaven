@@ -20,7 +20,9 @@ const checks = require('./checks');
 const gitx = require('./git');
 const connect = require('./connect');
 const board = require('./board');
-const { reservations, stale, archive, links, policy, webhooks, idempotency, landing } = require('./board-extras');
+const mcpHttp = require('./mcp-http');
+const diff = require('./diff');
+const { reservations, stale, archive, links, policy, webhooks, idempotency, landing, runner } = require('./board-extras');
 
 const UI_DIR = path.join(__dirname, '..', 'ui');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -35,6 +37,7 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
   const dreamers = new Map();
   const hookers = new Map();
   const landers = new Map();
+  const runners = new Map();
   const storeFor = (name) => {
     if (!stores.has(name)) stores.set(name, new Store({ dataDir, workspace: name }));
     const s = stores.get(name);
@@ -44,6 +47,8 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
     if (deliver && !hookers.has(name)) hookers.set(name, webhooks.start(s, { onError: (err) => onError(err, name) }));
     // With landing set to auto, every open workspace runs its landing queue from this process.
     if (!landers.has(name)) landers.set(name, landing.schedule(s, { onError: (err) => onError(err, name) }));
+    // Agents that wait for an answer or a review go on from here, and with auto on ready tasks start.
+    if (!runners.has(name)) runners.set(name, runner.schedule(s, { onError: (err) => onError(err, name) }));
     return s;
   };
   if (store) { stores.set(store.workspace, store); storeFor(store.workspace); }
@@ -181,7 +186,8 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
     ['GET', /^\/api\/code$/, (q, b, a) => ({ repo: a.s.getSettings().repo || null, ...checks.settingsOf(a.s) })],
     ['PUT', /^\/api\/code\/repo$/, (q, b, a) => gitx.setRepo(a.s, { ...b, actor: a.actor })],
     ['PUT', /^\/api\/code\/checks$/, (q, b, a) => checks.setChecks(a.s, { ...b, actor: a.actor })],
-    ['POST', /^\/api\/tasks\/([\w-]+)\/review$/, (q, b, a, id) => a.s.reviewTask(id, { ...b, actor: a.actor })],
+    ['POST', /^\/api\/tasks\/([\w-]+)\/review$/, (q, b, a, id) => diff.review(a.s, id, { ...b, actor: a.actor })],
+    ['GET', /^\/api\/tasks\/([\w-]+)\/diff$/, (q, b, a, id) => diff.taskDiff(a.s, id, { file: q.get('file') || undefined, stat: q.get('stat') === 'true' })],
     ['POST', /^\/api\/tasks\/([\w-]+)\/comments$/, (q, b, a, id) => a.s.comment(id, { ...b, actor: a.actor })],
     ['GET', /^\/api\/notes$/, (q, b, a) => a.s.listNotes({ query: q.get('q') || undefined })],
     ['POST', /^\/api\/notes$/, (q, b, a) => a.s.addNote({ ...b, actor: a.actor })],
@@ -247,8 +253,17 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
     ['POST', /^\/api\/landing\/run$/, (q, b, a) => landing.startRun(a.s, { actor: a.actor })],
     ['GET', /^\/api\/landing\/forecast$/, (q, b, a) => landing.forecast(a.s, { limit: q.get('limit') ?? undefined })],
     ['PATCH', /^\/api\/landing\/settings$/, (q, b, a) => { person(a, 'changes how work lands'); return landing.setLanding(a.s, b, a.actor); }],
+    // Agents AgentHaven starts itself: one run is one agent on one task.
+    ['GET', /^\/api\/runner$/, (q, b, a) => runner.describe(a.s)],
+    ['PATCH', /^\/api\/runner$/, (q, b, a) => { person(a, 'decides which agents AgentHaven may start'); return runner.setRunner(a.s, b, a.actor); }],
+    ['GET', /^\/api\/runs$/, (q, b, a) => runner.list(a.s, { task: q.get('task') || undefined, open: q.get('open') === 'true', limit: q.get('limit') ?? undefined })],
+    ['POST', /^\/api\/runs$/, (q, b, a) => (b.review ? runner.startReview : runner.start)(a.s, String(b.task ?? ''), { actor: a.actor, agent: b.agent, prompt: b.prompt })],
+    ['GET', /^\/api\/runs\/([\w-]+)$/, (q, b, a, id) => runner.show(a.s, id, { after: q.get('after') ?? undefined, limit: q.get('limit') ?? undefined })],
+    ['POST', /^\/api\/runs\/([\w-]+)\/stop$/, (q, b, a, id) => runner.stop(a.s, id, { actor: a.actor })],
+    ['POST', /^\/api\/runs\/([\w-]+)\/tell$/, (q, b, a, id) => runner.tell(a.s, id, { actor: a.actor, text: b.text })],
   ];
   const fail = (code, message) => { throw Object.assign(new Error(message), { code }); };
+  const mcp = mcpHttp.create({ storeFor: (name) => storeFor(name || (store ? store.workspace : 'default')), onError: (err) => onError(err, 'mcp') });
   // Policy, webhooks, task templates and the "you:" switch are for the person at the dashboard: a request with the agent header is refused, whatever name it carries.
   const person = (a, what) => { if (a.asAgent || a.actor !== human) fail('CONFLICT', `only the person at the dashboard ${what}`); };
 
@@ -282,6 +297,12 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
       return send(403, { error: 'forbidden origin' });
     }
     const url = new URL(req.url, `http://${req.headers.host}`);
+
+    // MCP over HTTP. No page in a browser has a reason to call it, from any origin.
+    if (url.pathname === '/mcp' || url.pathname === '/mcp/') {
+      if (req.headers['sec-fetch-site'] !== undefined && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return send(403, { error: 'forbidden cross-site request' });
+      return mcp.handle(req, res, url);
+    }
 
     if (url.pathname.startsWith('/api/')) {
       // Browser cross-site requests such as <img> GETs typically have no Origin.
@@ -339,7 +360,10 @@ function createServer({ store, dataDir, human = 'you', onError = () => {}, dream
     if (!full.startsWith(UI_DIR + path.sep) || req.method !== 'GET') return send(404, { error: 'not found' });
     fs.readFile(full, (err, data) => (err ? send(404, { error: 'not found' }) : send(200, data, MIME[path.extname(full)] || 'application/octet-stream')));
   });
-  server.on('close', () => { for (const h of [...hookers.values(), ...landers.values()]) h.stop(); hookers.clear(); landers.clear(); });
+  // Open event streams keep a server from closing: end them first.
+  const stop = server.close.bind(server);
+  server.close = (done) => { mcp.close(); return stop(done); };
+  server.on('close', () => { for (const h of [...hookers.values(), ...landers.values(), ...runners.values()]) h.stop(); hookers.clear(); landers.clear(); runners.clear(); });
   server.on('close', () => { if (autoTimer) clearInterval(autoTimer); for (const w of [...watchers.values(), ...dreamers.values()]) w.stop(); watchers.clear(); dreamers.clear(); });
   return server;
 }

@@ -14,7 +14,7 @@ AgentHaven es un tablero de trabajo local donde personas y agentes de IA de cual
 Con Node.js 20 o posterior:
 
 ```sh
-npx -y github:laaielichter/AgentHaven serve
+npx -y agenthaven@latest serve
 ```
 
 Abre el panel en <http://127.0.0.1:4777>, define un objetivo y añade algunas tareas. Después conecta un agente.
@@ -30,13 +30,13 @@ En Claude Code anterior a 2.1.275, usa `/plugin marketplace add laaielichter/Age
 **Cualquier otro cliente MCP** (Codex, Gemini CLI, Cursor, VS Code, Zed, …) ejecuta el mismo plugin con `npx`:
 
 ```sh
-npx -y github:laaielichter/AgentHaven mcp --agent codex
+npx -y agenthaven@latest mcp --agent codex
 ```
 
 y pídele: *«Toma la siguiente tarea del tablero de AgentHaven.»* O conecta todas las aplicaciones de agentes de tu ordenador a la vez:
 
 ```sh
-npx -y github:laaielichter/AgentHaven connect
+npx -y agenthaven@latest connect
 ```
 
 ¿Prefieres una aplicación? La [aplicación de escritorio](../../README.md#install) conecta tus aplicaciones de agentes por sí sola. Para la configuración manual, consulta la [guía de configuración de clientes MCP](../guides/clients.md).
@@ -67,4 +67,4 @@ npx -y github:laaielichter/AgentHaven connect
 | Una tarea bloqueada o en revisión cuyo agente ya no está retiene sus archivos para siempre | **Recuperación de trabajo parado**: tras 72 horas (configurable) los archivos se liberan, la tarea conserva su motivo y su autor, y se avisa al líder o a una persona |
 | Un tablero con cientos de tareas llena el contexto de un agente | **Listas paginadas y una cola de tareas listas**: `list_tasks` responde con 50 filas cortas y dice, para cada una de las demás, por qué no puede empezar; `brief` resume lo que cambió desde la última sesión del agente; `search_tasks` encuentra el resto |
 | Una llamada repetida escribe dos veces el mismo comentario o coste | **Claves de idempotencia**: una escritura repetida con el mismo `requestId` (o la cabecera `Idempotency-Key`) recibe la primera respuesta y no cambia nada |
-| Cada proveedor tiene sus propias herramientas | **Tres formas de entrar**: el plugin MCP, un `WORKBOARD.md` compartido que cualquier agente puede editar y una API HTTP local para scripts; `agenthaven task ...` hace lo mismo desde cualquier terminal |
+| Cada proveedor tiene sus propias herramientas | **Cuatro formas de entrar**: el plugin MCP, un `WORKBOARD.md` compartido que cualquier agente puede editar, una API HTTP local para scripts, o [iniciado por AgentHaven](../guides/agents.md) sin configurar nada; `agenthaven task ...` hace lo mismo desde cualquier terminal |

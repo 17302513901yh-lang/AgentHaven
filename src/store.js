@@ -118,7 +118,7 @@ function defaultDataDir() {
 // Names that become object keys (agents, metrics). `__proto__` and friends
 // would reach Object.prototype through a plain object, so they are never names.
 // Settings only a person changes: the lead and other agents never do, through any door.
-const HUMAN_SETTINGS = ['inboxHuman', 'dod', 'staleHours', 'archiveDays', 'webhooks', 'templates', 'landing'];
+const HUMAN_SETTINGS = ['inboxHuman', 'dod', 'staleHours', 'archiveDays', 'webhooks', 'templates', 'landing', 'runner'];
 const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const NAME_FIELDS = new Set(['actor', 'agent', 'name', 'assignee', 'reviewer', 'to']);
 const isReservedKey = (key) => RESERVED_KEYS.has(String(key).trim());
@@ -528,6 +528,8 @@ class Store {
         const candidate = n === 1 ? name : `${name}#${n}`;
         const known = data.agents[candidate];
         if (known && known.session && known.session !== session && t0 - Date.parse(known.lastSeen || 0) < this.leaseMs) continue;
+        // A name stays with an agent AgentHaven started until its run ends, also while it waits for a review.
+        if ((data.runs || []).some((r) => r.name === candidate && ['starting', 'running', 'waiting'].includes(r.status) && session !== `run:${r.id}`)) continue;
         const agent = Store.seen(data, candidate);
         if (!known) Store.log(data, candidate, 'agent.joined', candidate, { kind: agent.kind, session: n > 1 ? `#${n}` : undefined });
         agent.session = session;

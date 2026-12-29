@@ -14,7 +14,7 @@ const WORDS = {
   'task.question': 'asked', 'task.answered': 'answered', 'task.handoff': 'handed over', 'task.split': 'split into subtasks', 'task.worktree': 'made a worktree',
   'task.review_requested': 'asked for review', 'task.changes_requested': 'sent back', 'task.approval': 'approved', 'task.approved': 'approved', 'task.done': 'done',
   'task.lease_expired': 'claim expired', 'task.lease_grace': 'got extra time after a silence', 'task.escalated': 'escalated', 'task.escalation_resolved': 'resolved the escalation',
-  'task.budget_exceeded': 'over budget', 'task.stale': 'gone stale', 'checks.started': 'checks started', 'checks.passed': 'checks passed', 'checks.failed': 'checks failed',
+  'task.budget_exceeded': 'over budget', 'task.stale': 'gone stale', 'checks.started': 'checks started', 'checks.passed': 'checks passed', 'checks.failed': 'checks failed', 'run.started': 'started', 'run.ended': 'run ended', 'run.failed': 'run failed', 'run.stopped': 'stopped',
   'criterion.checked': 'ticked', 'criterion.unchecked': 'unticked', 'landing.queued': 'queued to land', 'landing.landed': 'landed', 'landing.failed': 'broke the checks when landing', 'landing.conflict': 'conflicted when landing',
 };
 

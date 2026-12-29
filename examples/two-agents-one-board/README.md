@@ -12,7 +12,7 @@ In terminal A, make a disposable data folder and start the dashboard:
 export AGENTHAVEN_HOME="$(mktemp -d)"
 export AGENTHAVEN_WORKSPACE=default
 printf 'Demo data folder: %s\n' "$AGENTHAVEN_HOME"
-npx -y github:laaielichter/AgentHaven serve --port 4778
+npx -y agenthaven@latest serve --port 4778
 ```
 
 Open <http://127.0.0.1:4778/>. Leave terminal A running; if that port is occupied, choose another one and open the URL it prints.
@@ -23,7 +23,7 @@ In terminal B, copy the **Demo data folder** value from terminal A, then link a 
 export AGENTHAVEN_HOME='/paste/the/demo/data/folder/here'
 export AGENTHAVEN_WORKSPACE=default
 project="$(mktemp -d)"
-ah() { npx -y github:laaielichter/AgentHaven "$@"; }
+ah() { npx -y agenthaven@latest "$@"; }
 ah link "$project"
 ```
 

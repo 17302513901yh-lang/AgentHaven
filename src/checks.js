@@ -146,7 +146,11 @@ function submit(store, id, opts) {
   const res = store.submitForReview(id, { ...opts, sha: extra.sha, protectedTouched: extra.protectedTouched });
   const out = { ...res };
   if (hasRepo) { try { out.scope = gitx.checkScope(store, id, { actor: opts.actor }); } catch { /* no git here */ } }
-  if (hasRepo && settingsOf(store).checks.length) out.receipt = startChecks(store, id, { actor: opts.actor });
+  if (hasRepo && settingsOf(store).checks.length) {
+    // The checks already passed on this very commit: that receipt counts.
+    const known = (store.getTask(id).receipts || []).filter((r) => r.sha === extra.sha).pop();
+    out.receipt = known?.status === 'passed' && !known.dirty ? known : startChecks(store, id, { actor: opts.actor });
+  }
   return out;
 }
 

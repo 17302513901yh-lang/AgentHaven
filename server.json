@@ -1,0 +1,51 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.laaielichter/agenthaven",
+  "title": "AgentHaven",
+  "description": "Local work board to start, coordinate and review AI coding agents from every vendor.",
+  "websiteUrl": "https://laaielichter.github.io/AgentHaven/",
+  "repository": {
+    "url": "https://github.com/laaielichter/AgentHaven",
+    "source": "github"
+  },
+  "version": "0.12.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "agenthaven",
+      "version": "0.12.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "AGENTHAVEN_AGENT",
+          "description": "Name of this agent on the board (default: taken from the MCP client)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "AGENTHAVEN_WORKSPACE",
+          "description": "Workspace to work in (default: default)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "AGENTHAVEN_HOME",
+          "description": "Folder where the boards are stored (default: the data folder of this computer)",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}

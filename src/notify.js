@@ -40,12 +40,15 @@ function pick(events, { isHuman = (n) => n === 'you' || n === 'humans', taskOf =
       case 'task.budget_exceeded':
         note = { title: 'Budget reached', body: `${name} stopped: ${clip(d)}. Raise the budget or stop the task.` };
         break;
+      case 'run.failed':
+        note = { title: 'An agent gave up', body: `${name}: ${clip(d)}` };
+        break;
       case 'landing.stopped':
         note = { title: 'The landing queue stopped', body: clip(d) };
         break;
       default:
     }
-    if (note) out.push({ ...note, action: e.action, seq: e.seq, taskId: task?.id || (e.action.startsWith('task.') ? e.ref : null) || null });
+    if (note) out.push({ ...note, action: e.action, seq: e.seq, taskId: task?.id || (/^(task|run)\./.test(e.action) ? e.ref : null) || null });
   }
   return out;
 }
@@ -61,7 +64,7 @@ function forStore(data) {
 }
 
 // Several events on one task at once are one interruption: the most urgent speaks for all.
-const URGENT = ['task.budget_exceeded', 'task.escalated', 'task.question', 'task.review_requested', 'message.sent'];
+const URGENT = ['task.budget_exceeded', 'task.escalated', 'task.question', 'task.review_requested', 'run.failed', 'message.sent'];
 function perTask(notes) {
   const out = [];
   const at = new Map();
