@@ -127,10 +127,13 @@ async function run(event, { store, agent, explicitAgent, workspace, input = proc
   if (event === 'pre-commit' || event === 'install-pre-commit') return require('./precommit').run(event, { store, agent: explicitAgent, workspace });
   const fn = HOOKS[event];
   if (!fn) return 0;
+  // An agent that AgentHaven started: it goes by the name of its run, whatever name the plugin's
+  // hook gives. It has its task and AgentHaven keeps its lease, so only the claims matter to it.
+  const started = Boolean(process.env.AGENTHAVEN_RUN && process.env.AGENTHAVEN_AGENT);
   try {
     let raw = '';
     for await (const chunk of input) raw += chunk;
-    const res = fn(store(), raw.trim() ? JSON.parse(raw) : {}, { agent, projectDir: process.env.CLAUDE_PROJECT_DIR });
+    const res = started && event !== 'pre-tool-use' ? null : fn(store(), raw.trim() ? JSON.parse(raw) : {}, { agent: started ? process.env.AGENTHAVEN_AGENT : agent, projectDir: process.env.CLAUDE_PROJECT_DIR });
     if (res) output.write(`${JSON.stringify(res)}\n`);
   } catch { /* fail open */ }
   return 0;

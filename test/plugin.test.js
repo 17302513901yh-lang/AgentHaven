@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { Store } = require('../src/store');
 const { createHandler, TOOLS, PROFILES } = require('../src/mcp');
 const hooks = require('../src/hooks');
@@ -258,4 +258,27 @@ test('Claude Code plugin: commands match the prompts, manifests match the packag
   }
   const mcp = JSON.parse(fs.readFileSync(path.join(root, plugin.mcpServers), 'utf8'));
   assert.deepEqual(mcp.mcpServers.agenthaven.args.slice(1), ['mcp', '--agent', 'claude-code']);
+});
+
+test('an agent that AgentHaven started goes by the name of its run, also with the plugin installed', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ah-run-hook-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const s = new Store({ dataDir: path.join(dir, 'board') });
+  const own = s.createTask({ title: 'Payments', files: ['src/payments/'], actor: 'you' });
+  s.claimTask(own.id, { actor: 'claude' });
+  const other = s.createTask({ title: 'Docs', files: ['docs/'], actor: 'you' });
+  s.claimTask(other.id, { actor: 'codex' });
+  const hook = (event, input = {}) => {
+    const res = spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'agenthaven.js'), 'hook', event, '--agent', 'claude-code'], {
+      input: JSON.stringify({ cwd: dir, ...input }), cwd: dir, encoding: 'utf8', timeout: 20000,
+      env: { ...process.env, AGENTHAVEN_HOME: path.join(dir, 'board'), AGENTHAVEN_WORKSPACE: 'default', AGENTHAVEN_RUN: 'run_1', AGENTHAVEN_AGENT: 'claude' },
+    });
+    assert.equal(res.status, 0, res.stderr);
+    return res.stdout;
+  };
+  const edit = (file) => hook('pre-tool-use', { tool_name: 'Edit', tool_input: { file_path: file } });
+  assert.equal(edit('src/payments/retry.js'), '', 'its own files');
+  assert.match(edit('docs/guide.md'), /deny.*codex is working on docs/);
+  assert.equal(hook('session-start'), '', 'it already has its task');
+  assert.equal(hook('stop'), '', 'AgentHaven keeps its lease');
 });
