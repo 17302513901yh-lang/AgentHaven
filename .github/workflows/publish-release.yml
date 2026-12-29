@@ -3,6 +3,7 @@ name: Publish release
 # Publishes a draft release after checking that every file for the desktop app's automatic
 # updates is there. CI starts it by itself when main holds a new version. If that run failed,
 # start it again from the Actions tab: Actions → Publish release → Run workflow.
+# It also puts the Gemini CLI extension of that version on the branch gemini-extension.
 on:
   workflow_dispatch:
     inputs:
@@ -27,6 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Publish the draft
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_INPUT: ${{ inputs.tag }}
@@ -35,6 +37,7 @@ jobs:
           set -euo pipefail
           tag="${TAG_INPUT:-v$(node -p "require('./package.json').version")}"
           if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Not a version tag: $tag"; exit 1; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
           releases=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft)
           state=$(jq -r --arg t "$tag" '[.[] | select(.tagName == $t)][0].isDraft // "missing"' <<<"$releases")
@@ -66,3 +69,31 @@ jobs:
             done
           fi
           echo "### Published [$tag](https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.publish.outputs.tag }}
+          path: released
+          persist-credentials: false
+      # Gemini CLI reads hooks/hooks.json from the root of an extension, and so does the Claude Code
+      # plugin in the root of this repository. The extension therefore has a branch of its own.
+      - name: Publish the Gemini CLI extension
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.publish.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ ! -f released/scripts/gemini-extension.js ]; then echo "$TAG has no Gemini CLI extension"; exit 0; fi
+          node released/scripts/gemini-extension.js "$RUNNER_TEMP/extension"
+          git init -q -b gemini-extension "$RUNNER_TEMP/branch"
+          cd "$RUNNER_TEMP/branch"
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git config credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          if [ -n "$(git ls-remote --heads origin gemini-extension)" ]; then
+            git fetch -q --depth 1 origin gemini-extension
+            git reset -q --soft FETCH_HEAD
+          fi
+          cp -R "$RUNNER_TEMP/extension/." .
+          git add -A
+          if [ -z "$(git status --porcelain)" ]; then echo "The extension is already at $TAG"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Gemini CLI extension $TAG"
+          git push -q origin gemini-extension

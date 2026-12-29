@@ -84,7 +84,7 @@ function reserved(store, rel, me) {
   };
 }
 
-function sessionStart(store, input = {}, { agent = 'claude-code' } = {}) {
+function sessionStart(store, input = {}, { agent = 'claude-code', claudeCommands = true } = {}) {
   const stats = store.stats();
   const lines = ['AgentHaven: this project has a shared work board for AI agents and people. Use the agenthaven tools.'];
   if (stats.goal) lines.push(`Goal: ${stats.goal.text}${stats.goal.doneWhen ? ` (done when: ${stats.goal.doneWhen})` : ''}`);
@@ -99,7 +99,9 @@ function sessionStart(store, input = {}, { agent = 'claude-code' } = {}) {
   if (claims.length) lines.push(`Files in use by others (do not edit): ${claims.slice(0, 12).map((cl) => `${cl.file} (${cl.agent})`).join(', ')}${claims.length > 12 ? ', …' : ''}.`);
   if (stats.openQuestions) lines.push(`${stats.openQuestions} open question(s) on the board.`);
   if (stats.complete) lines.push('Every task is done.');
-  lines.push(stats.total ? 'Start with inbox, then next_task with claim=true (or /agenthaven:next).' : 'The board is empty: ask your user for a goal, or use /agenthaven:plan.');
+  lines.push(stats.total
+    ? `Start with inbox, then next_task with claim=true${claudeCommands ? ' (or /agenthaven:next)' : ''}.`
+    : `The board is empty: ask your user for a goal${claudeCommands ? ', or use /agenthaven:plan' : ''}.`);
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: lines.join('\n') } };
 }
 
@@ -118,6 +120,24 @@ function stop(store, input = {}, { agent = 'claude-code' } = {}) {
   };
 }
 
+// Gemini's edit tools use file_path too, but its denial and retry responses
+// have different envelopes. Adapt the protocol, not the file-claim rules.
+const GEMINI_EDIT_TOOLS = { write_file: 'Write', replace: 'Edit' };
+const GEMINI_HOOKS = {
+  'gemini-session-start': (store, input, options) => ({
+    hookSpecificOutput: { additionalContext: sessionStart(store, input, { ...options, claudeCommands: false }).hookSpecificOutput.additionalContext },
+  }),
+  'gemini-before-tool': (store, input, options) => {
+    if (!Object.hasOwn(GEMINI_EDIT_TOOLS, input.tool_name)) return {};
+    const result = preToolUse(store, { ...input, tool_name: GEMINI_EDIT_TOOLS[input.tool_name] }, options);
+    return result ? { decision: 'deny', reason: result.hookSpecificOutput.permissionDecisionReason } : {};
+  },
+  'gemini-after-agent': (store, input, options) => {
+    const result = stop(store, input, options);
+    return result ? { decision: 'deny', reason: result.reason } : {};
+  },
+};
+
 const HOOKS = { 'session-start': sessionStart, 'pre-tool-use': preToolUse, stop };
 
 // Entry point for `agenthaven hook <event>`. Never throws and never blocks on an
@@ -125,17 +145,22 @@ const HOOKS = { 'session-start': sessionStart, 'pre-tool-use': preToolUse, stop 
 async function run(event, { store, agent, explicitAgent, workspace, input = process.stdin, output = process.stdout } = {}) {
   // The git hooks are not editor hooks: no JSON on stdin, and a refusal is an exit code.
   if (event === 'pre-commit' || event === 'install-pre-commit') return require('./precommit').run(event, { store, agent: explicitAgent, workspace });
-  const fn = HOOKS[event];
+  const gemini = Object.hasOwn(GEMINI_HOOKS, event);
+  const fn = gemini ? GEMINI_HOOKS[event] : HOOKS[event];
   if (!fn) return 0;
   // An agent that AgentHaven started: it goes by the name of its run, whatever name the plugin's
   // hook gives. It has its task and AgentHaven keeps its lease, so only the claims matter to it.
   const started = Boolean(process.env.AGENTHAVEN_RUN && process.env.AGENTHAVEN_AGENT);
+  const claimsOnly = event === 'pre-tool-use' || event === 'gemini-before-tool';
+  let res;
   try {
     let raw = '';
     for await (const chunk of input) raw += chunk;
-    const res = started && event !== 'pre-tool-use' ? null : fn(store(), raw.trim() ? JSON.parse(raw) : {}, { agent: started ? process.env.AGENTHAVEN_AGENT : agent, projectDir: process.env.CLAUDE_PROJECT_DIR });
-    if (res) output.write(`${JSON.stringify(res)}\n`);
+    if (!started || claimsOnly) res = fn(store(), raw.trim() ? JSON.parse(raw) : {}, { agent: started ? process.env.AGENTHAVEN_AGENT : agent, projectDir: gemini ? process.env.GEMINI_PROJECT_DIR : process.env.CLAUDE_PROJECT_DIR });
   } catch { /* fail open */ }
+  // Gemini expects a JSON object even on allow/failure. Preserve the existing
+  // silent allow/failure output for Claude Code and other compatible clients.
+  try { if (res || gemini) output.write(`${JSON.stringify(res || {})}\n`); } catch { /* fail open */ }
   return 0;
 }
 

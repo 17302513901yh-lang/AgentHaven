@@ -1,6 +1,6 @@
 {
   "name": "agenthaven",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "One local work board for all your AI agents: start Claude Code, Codex, Gemini and others on a task, file claims that Claude Code respects, review gates, line-by-line diff review, verified checks and handoffs.",
   "author": { "name": "laaielichter", "url": "https://github.com/laaielichter" },
   "homepage": "https://laaielichter.github.io/AgentHaven/",

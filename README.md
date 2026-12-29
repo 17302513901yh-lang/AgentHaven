@@ -54,7 +54,15 @@ Open the dashboard at <http://127.0.0.1:4777>, set a goal and add a few tasks. T
 
 On Claude Code before 2.1.275, use `/plugin marketplace add laaielichter/AgentHaven` and then `/plugin install agenthaven@agenthaven`. Then type `/agenthaven:next`. See [the Claude Code plugin](#the-claude-code-plugin).
 
-**Any other MCP client** (Codex, Gemini CLI, Cursor, VS Code, Zed, …) runs the same plugin with `npx`:
+**Gemini CLI: install the extension** (MCP tools, board context and three hooks):
+
+```sh
+gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension
+```
+
+Restart Gemini CLI and ask it to take the next task. See [the Gemini CLI extension](#the-gemini-cli-extension).
+
+**Any other MCP client** (Codex, Cursor, VS Code, Zed, …) runs the same plugin with `npx`:
 
 ```sh
 npx -y agenthaven@latest mcp --agent codex
@@ -73,7 +81,7 @@ For manual configuration, see the [MCP client setup guide](docs/guides/clients.m
 
 | Problem when several agents share a project | What AgentHaven does |
 |---|---|
-| Two agents edit the same files and overwrite each other | **File claims**: a task lists its files; nobody else can claim overlapping work while it is active. In Claude Code, the plugin refuses the edit itself |
+| Two agents edit the same files and overwrite each other | **File claims**: a task lists its files; nobody else can claim overlapping work while it is active. In Claude Code and Gemini CLI, the hooks refuse the edit itself |
 | An agent crashes or its session ends, and its task stays "in progress" forever | **Leases**: a claim expires after 30 minutes without a sign of life and the task goes back on the board with a note |
 | Agents pick random work, or start before the groundwork is done | **`next_task`**: hands out the most important task an agent can start now (priority, dependencies done, files free, matching skills) |
 | An agent says "done" when it is not, or approves its own work | **Acceptance criteria** must all be checked, and tasks marked *review* need approval from someone else |
@@ -275,6 +283,27 @@ The plugin bundles the MCP server above with slash commands and three hooks. It 
 | **Stop hook** | When you are about to stop while holding a task you have gone quiet on, asks once for `report_progress`, `submit_for_review` or `handoff_task` |
 
 The hooks fail open: if AgentHaven cannot answer, Claude Code carries on as if they were not there. They tell sessions apart by agent name and folder, so two Claude Code sessions in the *same* folder do not block each other; give parallel sessions their own worktree (`create_worktree`). Other editors can call the same hooks with `agenthaven hook session-start|pre-tool-use|stop`, which reads the hook input as JSON on stdin. For every agent that commits, `agenthaven hook install-pre-commit` adds a [git pre-commit guard](docs/guides/reservations.md) with the same rule.
+
+## The Gemini CLI extension
+
+Install with `gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension` (Node.js 20 or later). That branch holds the latest release. For a local checkout, build the extension folder first:
+
+```sh
+node scripts/gemini-extension.js ../agenthaven-gemini-extension
+gemini extensions install ../agenthaven-gemini-extension
+```
+
+Choose a new output directory each time; the builder refuses an existing directory. Do not install the repository root as a Gemini extension: it is the Claude Code plugin root, and Gemini's hooks must stay separate from it. Restart Gemini CLI, then use `gemini mcp list` to check the AgentHaven server. Review the extension trust prompt before enabling its hooks. No other server or model configuration is required by AgentHaven.
+
+| Part | What it does |
+|---|---|
+| **SessionStart hook** | Briefs the session on the board, its goal, held and ready tasks, and other agents' claims |
+| **BeforeTool hook** | Refuses `write_file` and `replace` on a file another agent has claimed or reserved |
+| **AfterAgent hook** | Asks once for progress, review or handoff when a held task's lease is about to expire |
+
+The extension uses the board identity `gemini-cli`. If you have already connected AgentHaven through the desktop app or manually, remove the previous `mcpServers.agenthaven` entry from Gemini settings first (`agenthaven connect --off gemini` removes the managed entry and keeps desktop auto-connect from restoring it). A settings-defined server overrides an extension's server of the same name; the old identity would not match the new hooks. The default workspace is shared with your other AgentHaven clients; set `AGENTHAVEN_WORKSPACE` consistently for every client when using a different workspace.
+
+Like the Claude Code hooks, Gemini hooks fail open when the board cannot answer. They cover the editor's named file-editing tools, not arbitrary shell commands; for Git commits use the [pre-commit guard](docs/guides/reservations.md). Keep separate worktrees for independent sessions.
 
 ## Working together across vendors
 
