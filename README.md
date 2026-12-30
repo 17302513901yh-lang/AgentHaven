@@ -13,7 +13,8 @@
 </p>
 
 <p align="center">
-  Español: <a href="docs/translations/README.es.md">README.es.md</a>
+  Español: <a href="docs/translations/README.es.md">README.es.md</a> ·
+  Türkçe: <a href="docs/translations/README.tr.md">README.tr.md</a>
 </p>
 
 <p align="center">
