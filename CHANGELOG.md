@@ -3,6 +3,14 @@
 All notable changes to AgentHaven. Full notes for each version are in [`docs/releases/`](docs/releases/),
 and the installers are on the [Releases page](https://github.com/laaielichter/AgentHaven/releases).
 
+## 0.14.0
+
+- **The dashboard asks before you lose your text.** Escape, Cancel and ✕ on a task with unsaved changes, a comment or remarks on lines now ask *Keep editing* or *Throw away*. Thanks to @SuNeK9! ([#449](https://github.com/laaielichter/AgentHaven/pull/449))
+- **Long columns show the rest.** A column with more tasks than fit has a button such as *Show 30 more (90 left)*, and stays open while the board updates. Thanks to @SuNeK9! ([#453](https://github.com/laaielichter/AgentHaven/pull/453))
+- **A typo in `--workspace` no longer makes a new workspace or gives an empty answer.** `reserve`, `release`, `reservations`, `stale`, `webhooks`, `dod`, `policy`, `timeline`, `performance`, `decisions` and `simulate` now list the workspaces there are, and so do the commands before them. Thanks to @SuNeK9, @4onv and @17302513901yh-lang! ([#445](https://github.com/laaielichter/AgentHaven/pull/445), [#446](https://github.com/laaielichter/AgentHaven/pull/446), [#450](https://github.com/laaielichter/AgentHaven/pull/450), [#451](https://github.com/laaielichter/AgentHaven/pull/451), [#452](https://github.com/laaielichter/AgentHaven/pull/452))
+- **The hook names an event it does not know.** Thanks to @guestgituser67! ([#448](https://github.com/laaielichter/AgentHaven/pull/448))
+- **The README in Turkish.** Thanks to @brawlokan12-maker! ([#419](https://github.com/laaielichter/AgentHaven/pull/419))
+
 ## 0.13.0
 
 - **A Gemini CLI extension** with the MCP server, board context and three hooks: Gemini gets a briefing at the start, cannot edit a file that another agent holds, and is asked for progress before its lease ends. Install it with `gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension`. Thanks to @LeORM96! ([#342](https://github.com/laaielichter/AgentHaven/pull/342))

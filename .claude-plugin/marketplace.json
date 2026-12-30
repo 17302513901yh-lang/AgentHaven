@@ -7,7 +7,7 @@
       "name": "agenthaven",
       "source": "./",
       "description": "One local work board for all your AI agents: start Claude Code, Codex, Gemini and others on a task, file claims that Claude Code respects, review gates, line-by-line diff review, verified checks and handoffs.",
-      "version": "0.13.0",
+      "version": "0.14.0",
       "category": "productivity",
       "tags": ["multi-agent", "agent-orchestration", "mcp", "task-board", "code-review", "git-worktree"],
       "homepage": "https://laaielichter.github.io/AgentHaven/"

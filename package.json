@@ -1,7 +1,7 @@
 {
   "name": "agenthaven",
   "mcpName": "io.github.laaielichter/agenthaven",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Start, coordinate and review AI coding agents from every vendor on one local work board: Claude Code, Codex, Gemini CLI, OpenCode and more, each in its own git worktree. MCP server, WORKBOARD.md and HTTP API.",
   "license": "MIT",
   "author": "laaielichter",

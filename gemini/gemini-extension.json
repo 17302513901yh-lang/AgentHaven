@@ -1,6 +1,6 @@
 {
   "name": "agenthaven",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "A shared local work board with file claims, leases, review gates and handoffs across AI agents.",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
