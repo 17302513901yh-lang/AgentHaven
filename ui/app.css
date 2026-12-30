@@ -91,7 +91,7 @@ aside section{background:var(--panel);border:1px solid var(--line);border-radius
 
 /* dialogs */
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);width:min(720px,94vw);padding:18px 20px;box-shadow:0 20px 60px rgb(0 0 0 / .25)}
-#ws-dialog{width:min(420px,94vw)}#share-dialog{width:min(620px,94vw)}
+#ws-dialog,#discard-dialog{width:min(420px,94vw)}#share-dialog{width:min(620px,94vw)}
 dialog::backdrop{background:rgb(0 0 0 / .4)}
 dialog label{display:grid;gap:4px;font-size:12px;color:var(--muted)}
 dialog label input,dialog label textarea,dialog label select{color:var(--ink);font-size:14px}

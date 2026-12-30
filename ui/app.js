@@ -13,6 +13,7 @@ let tasks = [];
 let agents = [];
 let editing = null; // full task being edited
 let draftCriteria = [];
+let initialTaskForm;
 let dragging = null;
 
 function el(tag, props = {}, ...children) {
@@ -52,9 +53,18 @@ async function act(fn) {
 
 // ---- board -------------------------------------------------------------------
 
-function visible(task) {
+// Keep each column expanded across live updates, but start fresh for a different board or filter.
+let boardView = {};
+function currentBoardView() {
   const q = $('#filter').value.trim().toLowerCase();
   const who = $('#filter-agent').value;
+  if (boardView.workspace !== workspace || boardView.q !== q || boardView.who !== who) {
+    boardView = { workspace, q, who, limits: {} };
+  }
+  return boardView;
+}
+
+function visible(task, { q, who }) {
   if (who && task.assignee !== who) return false;
   if (!q) return true;
   return `${task.title} ${task.id} ${task.assignee || ''} ${task.files.join(' ')} ${task.skills.join(' ')}`.toLowerCase().includes(q);
@@ -100,11 +110,29 @@ function card(task) {
 }
 
 function column(status) {
-  const list = tasks.filter((t) => t.status === status && visible(t))
+  const view = currentBoardView();
+  const list = tasks.filter((t) => t.status === status && visible(t, view))
     .sort((a, b) => (status === 'done' ? b.updatedAt.localeCompare(a.updatedAt) : a.priority - b.priority || a.createdAt.localeCompare(b.createdAt)));
+  const pageSize = status === 'done' ? 30 : 200;
   const col = el('div', { className: 'col', role: 'list', ariaLabel: LABELS[status] },
-    el('h3', {}, LABELS[status], el('span', { textContent: list.length })),
-    list.length ? list.slice(0, status === 'done' ? 30 : 200).map(card) : el('p', { className: 'empty', textContent: status === 'todo' ? 'Nothing waiting.' : '—' }));
+    el('h3', {}, LABELS[status], el('span', { textContent: list.length })));
+  function appendCards(start, end) {
+    const cards = list.slice(start, end).map(card);
+    col.append(...cards);
+    const left = list.length - end;
+    if (left > 0) {
+      const count = Math.min(pageSize, left);
+      col.append(el('button', { type: 'button', className: 'ghost', textContent: `Show ${count} more (${left} left)`,
+        onclick() {
+          this.remove();
+          view.limits[status] = end + count;
+          appendCards(end, view.limits[status]);
+        } }));
+    }
+    if (start) cards[0].focus({ preventScroll: true });
+  }
+  if (list.length) appendCards(0, view.limits[status] ?? pageSize);
+  else col.append(el('p', { className: 'empty', textContent: status === 'todo' ? 'Nothing waiting.' : '—' }));
   col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('over'); });
   col.addEventListener('dragleave', () => col.classList.remove('over'));
   col.addEventListener('drop', (e) => {
@@ -324,6 +352,7 @@ function fillDialog(task) {
   $('#dlg-delete').hidden = isNew;
   $('#dlg-approve').hidden = task.status !== 'review';
   $('#dlg-reject').hidden = task.status !== 'review';
+  initialTaskForm = taskSnapshot(f);
 }
 
 function renderCriteria() {
@@ -434,16 +463,35 @@ $('#dlg-reject').addEventListener('click', () => {
   if (!comment && !remarks.length) return;
   act(() => api(`/api/tasks/${editing.id}/review`, { method: 'POST', body: { approve: false, comment, remarks } })).then((ok) => { if (ok) { $('#comment-new').value = ''; $('#task-dialog').close(); } });
 });
-const closeTask = () => $('#task-dialog').close();
+function taskSnapshot(f) {
+  return JSON.stringify([formBody(f), f.status.value, f.assignee.value.trim()]);
+}
+
+function closeTask() {
+  if (taskSnapshot($('#task-form')) !== initialTaskForm || $('#comment-new').value.trim() || remarks.length) {
+    $('#discard-dialog').showModal();
+  } else {
+    $('#task-dialog').close();
+  }
+}
+$('#task-dialog').addEventListener('cancel', (e) => { e.preventDefault(); closeTask(); });
 $('#dlg-cancel').addEventListener('click', closeTask);
 $('#dlg-x').addEventListener('click', closeTask);
+$('#discard-task').addEventListener('click', () => {
+  $('#discard-dialog').close();
+  $('#task-dialog').close();
+});
 $('#dlg-delete').addEventListener('click', () => {
   if (!confirm(`Delete "${editing.title}"?`)) return;
   const { id, version } = editing;
   $('#task-dialog').close();
   act(() => api(`/api/tasks/${id}?version=${version}`, { method: 'DELETE' }));
 });
-$('#task-dialog').addEventListener('close', () => { editing = null; if (pending) refresh(); });
+$('#task-dialog').addEventListener('close', () => {
+  editing = null;
+  $('#comment-new').value = '';
+  if (pending) refresh();
+});
 
 // A new task that looks like one on the board: say so, and let the person open the other one.
 async function createTask(body) {

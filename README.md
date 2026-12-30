@@ -47,6 +47,8 @@ npx -y agenthaven@latest serve
 
 Open the dashboard at <http://127.0.0.1:4777>, set a goal and add a few tasks. Then connect an agent.
 
+If you press Escape, Cancel or ✕ while editing a task, the dashboard asks before discarding unsaved changes, including unsent comments and remarks on lines. Choose **Keep editing** to return to your draft.
+
 **Claude Code: install the plugin** (MCP tools, slash commands and hooks in one step). In Claude Code:
 
 ```text
@@ -261,12 +263,16 @@ MCP tools `land_task`, `run_landing`, `landing_queue` and `landing_forecast` (pr
 
 ## Reservations, housekeeping and integrations
 
+If `--workspace` names an unknown workspace, `reserve`, `release`, `reservations` and `stale` list the existing workspaces and exit with code 1 without creating a new one.
+
 - **File reservations** (`reserve_files`, `agenthaven reserve "src/api/**" ttl=60 --agent codex`): keep other agents off files, folders or globs for 1 to 480 minutes, without a task. Their claims, their editor edits and their commits are refused; a reservation tied to a task ends with it. `agenthaven hook install-pre-commit` writes a git hook that refuses a commit touching files another agent claimed or reserved. See the [reservations guide](docs/guides/reservations.md).
 - **Stale-work recovery** (`stale_tasks`, `agenthaven stale`): a blocked or review task that has not changed for `staleHours` (72 by default, `agenthaven policy staleHours=0` switches it off) and whose holder has been gone that long gives its files back. A blocked task stays blocked with its reason; a review task keeps its author. The lead and humans are told.
 - **Archive** (`archive_task`, `agenthaven archive|restore`): done tasks move in full to `<workspace>.archive.json` and back. `agenthaven policy archiveDays=30` archives them automatically, except those an open task still depends on.
 - **Typed links** (`link_tasks`, `agenthaven relate`): `discovered-from`, `duplicates`, `supersedes` and `relates-to`, shown in both directions by `get_task` and `get_context`. They never block a claim.
 - **Definition of Done** (`agenthaven dod add "Tests pass"`): criteria that every new task and subtask gets. Only a person changes the list.
 - **Webhooks** (`agenthaven webhooks add <url> events=task.done`): the server POSTs board events as JSON, signed with HMAC-SHA256, to this computer by default; another host needs `allow-remote` and https. See the [webhooks guide](docs/guides/webhooks.md).
+
+If `--workspace` names an unknown workspace, `webhooks`, `dod` and `policy` list the existing workspaces and exit with code 1 without creating a new one.
 
 ## The Claude Code plugin
 
@@ -331,6 +337,8 @@ These features target the failure modes that research on multi-agent systems kee
 - **Agents-only mode and the lead**: with no human on the board (or with the mode switched on), an agent can `take_lead` when nobody leads or the lead is offline. The lead may do what a human does: close any task, raise budgets, resolve escalations and apply dreams. A human can appoint the lead.
 
 All of this works the same in the dashboard (Team panel, your inbox, questions and subtasks in the task dialog), in the MCP plugin, in the HTTP API (`/api/inbox`, `/api/messages`, `/api/tasks/:id/{context,questions,answers,split,resolve}`, `/api/lead`, `/api/mode`, `/api/goal`) and in `WORKBOARD.md` (`inbox`, `ask`, `answer`, `msg`, `split`, `lead`, `goal`, `resolve`).
+
+If `--workspace` names an unknown workspace, `timeline`, `performance`, `decisions` and `simulate` list the existing workspaces and exit with code 1. You can use `--workspace default` even before you create a board.
 
 ## Safety and proof
 
@@ -406,6 +414,8 @@ AgentHaven does not run or host models. It starts and coordinates the agents you
 **Does my code leave my computer?** AgentHaven stores everything locally and its API listens only on `127.0.0.1`. Agents you connect still talk to their own vendor, and you choose which projects they can see.
 
 **Do I have to watch it all the time?** No. With no human on the board, agents-only mode lets one agent take the lead. Quarantined notes still wait for a human.
+
+**Where are the rest of my tasks?** The dashboard shows the 30 most recently updated **Done** tasks and up to 200 cards in each other column. Use the button below the last card, such as **Show 30 more (90 left)**, to see the next batch. Columns stay expanded through live updates until you change filters or switch workspaces.
 
 **Is it a replacement for my issue tracker?** No. It is the live board for the agents working right now: claims, leases, progress and proof. Keep long-term planning where it is.
 

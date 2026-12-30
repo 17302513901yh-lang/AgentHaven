@@ -92,8 +92,10 @@ async function follow(s, id) {
 // workspace whose name is a typo; bin/agenthaven.js passes its
 // requireKnownWorkspace helper so they say what `status` and `board` say (#377).
 // Commands that may create a workspace on purpose keep their behaviour.
-const needsKnownWorkspace = (cmd, rest) => cmd === 'restore' || cmd === 'relate'
+const needsKnownWorkspace = (cmd, rest) => ['reserve', 'release', 'reservations', 'stale', 'restore', 'relate'].includes(cmd)
+  || ['timeline', 'performance', 'decisions', 'simulate'].includes(cmd)
   || (cmd === 'archive' && (!rest.length || rest[0] === 'list'))
+  || ['policy', 'dod', 'webhooks'].includes(cmd)
   || (cmd === 'land' && ['status', 'queue', 'config'].includes(rest[0]));
 
 // Returns the value to print, or a promise of it.

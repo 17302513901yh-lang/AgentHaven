@@ -103,9 +103,11 @@ test('sync and instructions refuse an unknown workspace without creating it', ()
   }
 });
 
-test('land status/config, archive list, restore and relate refuse an unknown workspace without creating it', () => {
+test('reservation commands, stale, land status/config, archive list, restore and relate refuse an unknown workspace', () => {
   const { home, run } = fixture();
   const cases = [
+    ['reserve', 'src/app.js', '--agent', 'codex'], ['release', 'all', '--agent', 'codex'],
+    ['reservations'], ['stale'],
     ['land', 'status'], ['land', 'config', 'batch=3'], ['archive', 'list'],
     ['archive'], ['restore', 'abc'], ['relate', 'a', 'relates-to', 'b'],
   ];
@@ -120,6 +122,20 @@ test('land status/config, archive list, restore and relate refuse an unknown wor
   const ok = run('land', 'status', '--workspace', 'default');
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(JSON.parse(ok.stdout).settings.batch, 8);
+});
+
+test('reservations stay in the selected workspace even on a fresh install', () => {
+  const { share, run } = fixture();
+  const reserved = run('reserve', 'src/app.js', '--agent', 'codex');
+  assert.equal(reserved.status, 0, reserved.stderr);
+  const listed = run('reservations', '--workspace', 'default');
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.deepEqual(JSON.parse(listed.stdout).map((r) => r.id), [JSON.parse(reserved.stdout).id]);
+
+  assert.equal(run('link', share, '--workspace', 'main').status, 0);
+  const other = run('reservations', '--workspace', 'main');
+  assert.equal(other.status, 0, other.stderr);
+  assert.deepEqual(JSON.parse(other.stdout), []);
 });
 
 test('radar requires a known workspace and reports on a configured one', () => {
@@ -155,6 +171,42 @@ test('checks refuses an unknown workspace without creating it', () => {
   assert.equal(save.status, 1);
   assert.match(save.stderr, /no workspace named "mian"/);
   assert.ok(!fs.existsSync(path.join(home, 'mian.json')), 'unknown workspace was not created');
+});
+
+test('webhooks, dod and policy refuse an unknown workspace without creating it', () => {
+  const { home, run } = fixture();
+  const cases = [
+    ['webhooks'], ['webhooks', 'list'], ['webhooks', 'add', 'http://127.0.0.1:9000/hook'],
+    ['webhooks', 'remove', 'wh_test'], ['webhooks', 'test', 'wh_test'],
+    ['dod'], ['dod', 'add', 'tests pass'], ['dod', 'remove', '1'], ['dod', 'clear'],
+    ['policy'], ['policy', 'staleHours=12'], ['policy', 'archiveDays=7'],
+  ];
+  for (const args of cases) {
+    const bad = run(...args, '--workspace', 'typo');
+    assert.equal(bad.status, 1, args.join(' '));
+    assert.equal(bad.stdout, '', args.join(' '));
+    assert.match(bad.stderr, /no workspace named "typo"; existing workspaces: default/, args.join(' '));
+    assert.deepEqual(fs.readdirSync(home), [], args.join(' '));
+  }
+});
+
+test('webhooks, dod and policy read and change the selected workspace', () => {
+  const { home, share, run } = fixture();
+  assert.equal(run('link', share, '--workspace', 'main').status, 0);
+  const inMain = (...args) => {
+    const result = run(...args, '--workspace', 'main');
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+
+  const url = 'http://127.0.0.1:9000/hook';
+  inMain('webhooks', 'add', url);
+  assert.equal(inMain('webhooks', 'list').webhooks[0].url, url);
+  inMain('dod', 'add', 'tests pass');
+  assert.deepEqual(inMain('dod').dod, ['tests pass']);
+  inMain('policy', 'staleHours=12');
+  assert.equal(inMain('policy').staleHours, 12);
+  assert.ok(!fs.existsSync(path.join(home, 'default.json')));
 });
 
 test('runner, run, runs and diff refuse a misspelled workspace without creating it', () => {
@@ -213,6 +265,23 @@ test('status and board refuse an unknown workspace, default stays usable', () =>
   assert.equal(envBad.status, 1);
   assert.match(envBad.stderr, /no workspace named "mian"; existing workspaces: default, main/);
 });
+
+for (const cmd of ['timeline', 'performance', 'decisions', 'simulate']) {
+  test(`${cmd} accepts a fresh default workspace and refuses an unknown one`, () => {
+    const { home, share, run } = fixture();
+    const fresh = run(cmd, '--workspace', 'default');
+    assert.equal(fresh.status, 0, fresh.stderr);
+    assert.equal(JSON.parse(fresh.stdout)[cmd === 'simulate' ? 'openTasks' : 'total'], 0);
+    assert.ok(!fs.existsSync(path.join(home, 'default.json')));
+
+    assert.equal(run('link', share, '--workspace', 'main').status, 0);
+    const bad = run(cmd, '--workspace', 'mian');
+    assert.equal(bad.status, 1);
+    assert.equal(bad.stdout, '');
+    assert.match(bad.stderr, /no workspace named "mian"; existing workspaces: default, main/);
+    assert.ok(!fs.existsSync(path.join(home, 'mian.json')));
+  });
+}
 
 test('<command> --help and -h print the usage without running the command (#179)', () => {
   const { home, share, run } = fixture();
