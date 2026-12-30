@@ -142,12 +142,16 @@ const HOOKS = { 'session-start': sessionStart, 'pre-tool-use': preToolUse, stop 
 
 // Entry point for `agenthaven hook <event>`. Never throws and never blocks on an
 // AgentHaven error: the editor must keep working without us.
-async function run(event, { store, agent, explicitAgent, workspace, input = process.stdin, output = process.stdout } = {}) {
+async function run(event, { store, agent, explicitAgent, workspace, input = process.stdin, output = process.stdout, errorOutput = process.stderr } = {}) {
   // The git hooks are not editor hooks: no JSON on stdin, and a refusal is an exit code.
   if (event === 'pre-commit' || event === 'install-pre-commit') return require('./precommit').run(event, { store, agent: explicitAgent, workspace });
   const gemini = Object.hasOwn(GEMINI_HOOKS, event);
   const fn = gemini ? GEMINI_HOOKS[event] : HOOKS[event];
-  if (!fn) return 0;
+  if (!fn) {
+    // Still exit 0 so the editor carries on; stderr tells whoever wrote the config that nothing ran.
+    try { errorOutput.write(`unknown hook ${JSON.stringify(event ?? '')}; use session-start, pre-tool-use, stop, pre-commit or install-pre-commit\n`); } catch { /* fail open */ }
+    return 0;
+  }
   // An agent that AgentHaven started: it goes by the name of its run, whatever name the plugin's
   // hook gives. It has its task and AgentHaven keeps its lease, so only the claims matter to it.
   const started = Boolean(process.env.AGENTHAVEN_RUN && process.env.AGENTHAVEN_AGENT);
