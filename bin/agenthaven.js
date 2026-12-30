@@ -392,7 +392,7 @@ switch (require('../src/cli-extra').COMMANDS.includes(cmd) ? 'extra' : cmd) {
     break;
   // Every command that src/cli-extra.js lists (its COMMANDS); all print JSON.
   case 'extra':
-    Promise.resolve().then(() => require('../src/cli-extra').run(cmd, positional, { store, agent: flag('agent', process.env.AGENTHAVEN_AGENT) }))
+    Promise.resolve().then(() => require('../src/cli-extra').run(cmd, positional, { store, agent: flag('agent', process.env.AGENTHAVEN_AGENT), requireKnownWorkspace: () => requireKnownWorkspace(workspace) }))
       .then((out) => { console.log(JSON.stringify(out, null, 2)); if (out && out.ok === false) process.exitCode = 1; }, report);
     break;
   case 'help': case '--help': case '-h':
