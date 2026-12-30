@@ -415,6 +415,8 @@ AgentHaven does not run or host models. It starts and coordinates the agents you
 
 **Do I have to watch it all the time?** No. With no human on the board, agents-only mode lets one agent take the lead. Quarantined notes still wait for a human.
 
+**Where are the rest of my tasks?** The dashboard shows the 30 most recently updated **Done** tasks and up to 200 cards in each other column. Use the button below the last card, such as **Show 30 more (90 left)**, to see the next batch. Columns stay expanded through live updates until you change filters or switch workspaces.
+
 **Is it a replacement for my issue tracker?** No. It is the live board for the agents working right now: claims, leases, progress and proof. Keep long-term planning where it is.
 
 **How stable is it?** Alpha. CI tests it on Windows, macOS and Linux, but expect changes between versions. Feedback and issues are very welcome.

@@ -53,9 +53,18 @@ async function act(fn) {
 
 // ---- board -------------------------------------------------------------------
 
-function visible(task) {
+// Keep each column expanded across live updates, but start fresh for a different board or filter.
+let boardView = {};
+function currentBoardView() {
   const q = $('#filter').value.trim().toLowerCase();
   const who = $('#filter-agent').value;
+  if (boardView.workspace !== workspace || boardView.q !== q || boardView.who !== who) {
+    boardView = { workspace, q, who, limits: {} };
+  }
+  return boardView;
+}
+
+function visible(task, { q, who }) {
   if (who && task.assignee !== who) return false;
   if (!q) return true;
   return `${task.title} ${task.id} ${task.assignee || ''} ${task.files.join(' ')} ${task.skills.join(' ')}`.toLowerCase().includes(q);
@@ -101,11 +110,29 @@ function card(task) {
 }
 
 function column(status) {
-  const list = tasks.filter((t) => t.status === status && visible(t))
+  const view = currentBoardView();
+  const list = tasks.filter((t) => t.status === status && visible(t, view))
     .sort((a, b) => (status === 'done' ? b.updatedAt.localeCompare(a.updatedAt) : a.priority - b.priority || a.createdAt.localeCompare(b.createdAt)));
+  const pageSize = status === 'done' ? 30 : 200;
   const col = el('div', { className: 'col', role: 'list', ariaLabel: LABELS[status] },
-    el('h3', {}, LABELS[status], el('span', { textContent: list.length })),
-    list.length ? list.slice(0, status === 'done' ? 30 : 200).map(card) : el('p', { className: 'empty', textContent: status === 'todo' ? 'Nothing waiting.' : '—' }));
+    el('h3', {}, LABELS[status], el('span', { textContent: list.length })));
+  function appendCards(start, end) {
+    const cards = list.slice(start, end).map(card);
+    col.append(...cards);
+    const left = list.length - end;
+    if (left > 0) {
+      const count = Math.min(pageSize, left);
+      col.append(el('button', { type: 'button', className: 'ghost', textContent: `Show ${count} more (${left} left)`,
+        onclick() {
+          this.remove();
+          view.limits[status] = end + count;
+          appendCards(end, view.limits[status]);
+        } }));
+    }
+    if (start) cards[0].focus({ preventScroll: true });
+  }
+  if (list.length) appendCards(0, view.limits[status] ?? pageSize);
+  else col.append(el('p', { className: 'empty', textContent: status === 'todo' ? 'Nothing waiting.' : '—' }));
   col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('over'); });
   col.addEventListener('dragleave', () => col.classList.remove('over'));
   col.addEventListener('drop', (e) => {
