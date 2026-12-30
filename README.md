@@ -263,6 +263,8 @@ MCP tools `land_task`, `run_landing`, `landing_queue` and `landing_forecast` (pr
 
 ## Reservations, housekeeping and integrations
 
+If `--workspace` names an unknown workspace, `reserve`, `release`, `reservations` and `stale` list the existing workspaces and exit with code 1 without creating a new one.
+
 - **File reservations** (`reserve_files`, `agenthaven reserve "src/api/**" ttl=60 --agent codex`): keep other agents off files, folders or globs for 1 to 480 minutes, without a task. Their claims, their editor edits and their commits are refused; a reservation tied to a task ends with it. `agenthaven hook install-pre-commit` writes a git hook that refuses a commit touching files another agent claimed or reserved. See the [reservations guide](docs/guides/reservations.md).
 - **Stale-work recovery** (`stale_tasks`, `agenthaven stale`): a blocked or review task that has not changed for `staleHours` (72 by default, `agenthaven policy staleHours=0` switches it off) and whose holder has been gone that long gives its files back. A blocked task stays blocked with its reason; a review task keeps its author. The lead and humans are told.
 - **Archive** (`archive_task`, `agenthaven archive|restore`): done tasks move in full to `<workspace>.archive.json` and back. `agenthaven policy archiveDays=30` archives them automatically, except those an open task still depends on.
