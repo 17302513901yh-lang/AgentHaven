@@ -332,6 +332,8 @@ These features target the failure modes that research on multi-agent systems kee
 
 All of this works the same in the dashboard (Team panel, your inbox, questions and subtasks in the task dialog), in the MCP plugin, in the HTTP API (`/api/inbox`, `/api/messages`, `/api/tasks/:id/{context,questions,answers,split,resolve}`, `/api/lead`, `/api/mode`, `/api/goal`) and in `WORKBOARD.md` (`inbox`, `ask`, `answer`, `msg`, `split`, `lead`, `goal`, `resolve`).
 
+If `--workspace` names an unknown workspace, `timeline`, `performance`, `decisions` and `simulate` list the existing workspaces and exit with code 1. You can use `--workspace default` even before you create a board.
+
 ## Safety and proof
 
 Three problems hurt multi-agent work most in practice. AgentHaven handles each of them itself, so no agent has to be trusted to do it.

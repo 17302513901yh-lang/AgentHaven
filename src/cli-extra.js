@@ -93,6 +93,7 @@ async function follow(s, id) {
 // requireKnownWorkspace helper so they say what `status` and `board` say (#377).
 // Commands that may create a workspace on purpose keep their behaviour.
 const needsKnownWorkspace = (cmd, rest) => cmd === 'restore' || cmd === 'relate'
+  || ['timeline', 'performance', 'decisions', 'simulate'].includes(cmd)
   || (cmd === 'archive' && (!rest.length || rest[0] === 'list'))
   || (cmd === 'land' && ['status', 'queue', 'config'].includes(rest[0]));
 
