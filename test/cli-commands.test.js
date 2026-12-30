@@ -157,6 +157,21 @@ test('checks refuses an unknown workspace without creating it', () => {
   assert.ok(!fs.existsSync(path.join(home, 'mian.json')), 'unknown workspace was not created');
 });
 
+test('runner, run, runs and diff refuse a misspelled workspace without creating it', () => {
+  const { home, run } = fixture();
+  for (const args of [['runner', 'max=3'], ['run', 'task_1234'], ['runs'], ['diff', 'task_1234']]) {
+    const bad = run(...args, '--workspace', 'typo');
+    assert.equal(bad.status, 1, args.join(' '));
+    assert.equal(bad.stdout, '');
+    assert.match(bad.stderr, /no workspace named "typo"; existing workspaces: default/);
+    assert.ok(!fs.existsSync(path.join(home, 'typo.json')), args.join(' '));
+  }
+
+  const good = run('runner', 'max=3', '--workspace', 'default');
+  assert.equal(good.status, 0, good.stderr);
+  assert.ok(fs.existsSync(path.join(home, 'default.json')));
+});
+
 test('dream --prompt works with an unknown workspace', () => {
   const { run } = fixture();
   const prompt = run('dream', '--prompt', '--workspace', 'mian');
