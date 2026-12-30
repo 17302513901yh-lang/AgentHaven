@@ -103,6 +103,25 @@ test('sync and instructions refuse an unknown workspace without creating it', ()
   }
 });
 
+test('land status/config, archive list, restore and relate refuse an unknown workspace without creating it', () => {
+  const { home, run } = fixture();
+  const cases = [
+    ['land', 'status'], ['land', 'config', 'batch=3'], ['archive', 'list'],
+    ['archive'], ['restore', 'abc'], ['relate', 'a', 'relates-to', 'b'],
+  ];
+  for (const args of cases) {
+    const bad = run(...args, '--workspace', 'mian');
+    assert.equal(bad.status, 1, `${args.join(' ')} with an unknown workspace exits 1`);
+    assert.equal(bad.stdout, '', `${args.join(' ')} prints nothing on stdout`);
+    assert.match(bad.stderr, /no workspace named "mian"; existing workspaces: default/, args.join(' '));
+    assert.ok(!fs.existsSync(path.join(home, 'mian.json')), `${args.join(' ')} did not create the unknown workspace`);
+  }
+  // a real workspace still answers as before
+  const ok = run('land', 'status', '--workspace', 'default');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(JSON.parse(ok.stdout).settings.batch, 8);
+});
+
 test('radar requires a known workspace and reports on a configured one', () => {
   const { home, share, run } = fixture();
   const git = (...args) => spawnSync('git', args, { cwd: share, encoding: 'utf8' });
