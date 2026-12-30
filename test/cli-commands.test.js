@@ -266,6 +266,23 @@ test('status and board refuse an unknown workspace, default stays usable', () =>
   assert.match(envBad.stderr, /no workspace named "mian"; existing workspaces: default, main/);
 });
 
+for (const cmd of ['timeline', 'performance', 'decisions', 'simulate']) {
+  test(`${cmd} accepts a fresh default workspace and refuses an unknown one`, () => {
+    const { home, share, run } = fixture();
+    const fresh = run(cmd, '--workspace', 'default');
+    assert.equal(fresh.status, 0, fresh.stderr);
+    assert.equal(JSON.parse(fresh.stdout)[cmd === 'simulate' ? 'openTasks' : 'total'], 0);
+    assert.ok(!fs.existsSync(path.join(home, 'default.json')));
+
+    assert.equal(run('link', share, '--workspace', 'main').status, 0);
+    const bad = run(cmd, '--workspace', 'mian');
+    assert.equal(bad.status, 1);
+    assert.equal(bad.stdout, '');
+    assert.match(bad.stderr, /no workspace named "mian"; existing workspaces: default, main/);
+    assert.ok(!fs.existsSync(path.join(home, 'mian.json')));
+  });
+}
+
 test('<command> --help and -h print the usage without running the command (#179)', () => {
   const { home, share, run } = fixture();
   for (const args of [['status', '--help'], ['serve', '--help'], ['connect', '-h'], ['link', share, '--help'], ['board', '-h']]) {
