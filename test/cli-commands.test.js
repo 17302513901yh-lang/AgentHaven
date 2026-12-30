@@ -103,9 +103,11 @@ test('sync and instructions refuse an unknown workspace without creating it', ()
   }
 });
 
-test('land status/config, archive list, restore and relate refuse an unknown workspace without creating it', () => {
+test('reservation commands, stale, land status/config, archive list, restore and relate refuse an unknown workspace', () => {
   const { home, run } = fixture();
   const cases = [
+    ['reserve', 'src/app.js', '--agent', 'codex'], ['release', 'all', '--agent', 'codex'],
+    ['reservations'], ['stale'],
     ['land', 'status'], ['land', 'config', 'batch=3'], ['archive', 'list'],
     ['archive'], ['restore', 'abc'], ['relate', 'a', 'relates-to', 'b'],
   ];
@@ -120,6 +122,20 @@ test('land status/config, archive list, restore and relate refuse an unknown wor
   const ok = run('land', 'status', '--workspace', 'default');
   assert.equal(ok.status, 0, ok.stderr);
   assert.equal(JSON.parse(ok.stdout).settings.batch, 8);
+});
+
+test('reservations stay in the selected workspace even on a fresh install', () => {
+  const { share, run } = fixture();
+  const reserved = run('reserve', 'src/app.js', '--agent', 'codex');
+  assert.equal(reserved.status, 0, reserved.stderr);
+  const listed = run('reservations', '--workspace', 'default');
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.deepEqual(JSON.parse(listed.stdout).map((r) => r.id), [JSON.parse(reserved.stdout).id]);
+
+  assert.equal(run('link', share, '--workspace', 'main').status, 0);
+  const other = run('reservations', '--workspace', 'main');
+  assert.equal(other.status, 0, other.stderr);
+  assert.deepEqual(JSON.parse(other.stdout), []);
 });
 
 test('radar requires a known workspace and reports on a configured one', () => {
