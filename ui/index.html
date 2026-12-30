@@ -267,6 +267,17 @@
   </form>
 </dialog>
 
+<dialog id="discard-dialog" aria-labelledby="discard-h">
+  <form method="dialog" class="stack">
+    <h2 id="discard-h">Throw away unsaved changes?</h2>
+    <div class="row">
+      <span class="grow"></span>
+      <button type="submit" autofocus>Keep editing</button>
+      <button type="button" id="discard-task" class="danger">Throw away</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="landing-dialog" aria-labelledby="landing-h">
   <form method="dialog" class="stack">
     <div class="row"><h2 id="landing-h" class="grow">Landing queue</h2><button type="button" id="landing-forecast" class="ghost">Which will collide?</button><button type="button" id="landing-run" class="ok">Run the queue</button></div>

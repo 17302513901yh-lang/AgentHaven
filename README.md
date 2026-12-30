@@ -47,6 +47,8 @@ npx -y agenthaven@latest serve
 
 Open the dashboard at <http://127.0.0.1:4777>, set a goal and add a few tasks. Then connect an agent.
 
+If you press Escape, Cancel or ✕ while editing a task, the dashboard asks before discarding unsaved changes, including unsent comments and remarks on lines. Choose **Keep editing** to return to your draft.
+
 **Claude Code: install the plugin** (MCP tools, slash commands and hooks in one step). In Claude Code:
 
 ```text
