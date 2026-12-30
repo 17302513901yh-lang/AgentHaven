@@ -13,6 +13,7 @@ let tasks = [];
 let agents = [];
 let editing = null; // full task being edited
 let draftCriteria = [];
+let initialTaskForm;
 let dragging = null;
 
 function el(tag, props = {}, ...children) {
@@ -324,6 +325,7 @@ function fillDialog(task) {
   $('#dlg-delete').hidden = isNew;
   $('#dlg-approve').hidden = task.status !== 'review';
   $('#dlg-reject').hidden = task.status !== 'review';
+  initialTaskForm = taskSnapshot(f);
 }
 
 function renderCriteria() {
@@ -434,16 +436,35 @@ $('#dlg-reject').addEventListener('click', () => {
   if (!comment && !remarks.length) return;
   act(() => api(`/api/tasks/${editing.id}/review`, { method: 'POST', body: { approve: false, comment, remarks } })).then((ok) => { if (ok) { $('#comment-new').value = ''; $('#task-dialog').close(); } });
 });
-const closeTask = () => $('#task-dialog').close();
+function taskSnapshot(f) {
+  return JSON.stringify([formBody(f), f.status.value, f.assignee.value.trim()]);
+}
+
+function closeTask() {
+  if (taskSnapshot($('#task-form')) !== initialTaskForm || $('#comment-new').value.trim() || remarks.length) {
+    $('#discard-dialog').showModal();
+  } else {
+    $('#task-dialog').close();
+  }
+}
+$('#task-dialog').addEventListener('cancel', (e) => { e.preventDefault(); closeTask(); });
 $('#dlg-cancel').addEventListener('click', closeTask);
 $('#dlg-x').addEventListener('click', closeTask);
+$('#discard-task').addEventListener('click', () => {
+  $('#discard-dialog').close();
+  $('#task-dialog').close();
+});
 $('#dlg-delete').addEventListener('click', () => {
   if (!confirm(`Delete "${editing.title}"?`)) return;
   const { id, version } = editing;
   $('#task-dialog').close();
   act(() => api(`/api/tasks/${id}?version=${version}`, { method: 'DELETE' }));
 });
-$('#task-dialog').addEventListener('close', () => { editing = null; if (pending) refresh(); });
+$('#task-dialog').addEventListener('close', () => {
+  editing = null;
+  $('#comment-new').value = '';
+  if (pending) refresh();
+});
 
 // A new task that looks like one on the board: say so, and let the person open the other one.
 async function createTask(body) {
