@@ -234,6 +234,16 @@ test('hook command: answers over stdio and fails open on bad input', async () =>
   assert.deepEqual(await hook('unknown-event', '{}'), { code: 0, out: '' });
 });
 
+test('hook command: an unknown or missing event name is reported on stderr, and still exits 0', () => {
+  const dir = tmpDir();
+  const hook = (...event) => spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'agenthaven.js'), 'hook', ...event], { input: '{}', encoding: 'utf8', timeout: 20000, env: { ...process.env, AGENTHAVEN_HOME: dir } });
+  const usage = 'use session-start, pre-tool-use, stop, pre-commit or install-pre-commit\n';
+  for (const [args, name] of [[['pretooluse'], '"pretooluse"'], [[], '""']]) {
+    const res = hook(...args);
+    assert.deepEqual([res.status, res.stdout, res.stderr], [0, '', `unknown hook ${name}; ${usage}`]);
+  }
+});
+
 // ---- the Claude Code plugin -------------------------------------------------
 
 test('Claude Code plugin: commands match the prompts, manifests match the package', () => {
