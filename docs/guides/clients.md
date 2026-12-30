@@ -45,7 +45,15 @@ board status. See the [Codex MCP documentation](https://learn.chatgpt.com/docs/e
 
 ## Gemini CLI
 
-Add the server under `mcpServers` in `~/.gemini/settings.json`.
+For MCP tools, board context and file-claim/progress hooks, install the extension:
+
+```sh
+gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension
+```
+
+That branch holds the latest release. For a local checkout, build the extension with `node scripts/gemini-extension.js ../agenthaven-gemini-extension`, then run `gemini extensions install ../agenthaven-gemini-extension` (use a new output directory).
+
+See [The Gemini CLI extension](../../README.md#the-gemini-cli-extension) for setup, including removing an older manually configured server before using the extension. If you only want MCP tools (no hooks), add the server under `mcpServers` in `~/.gemini/settings.json`.
 
 ```json
 {
@@ -62,6 +70,28 @@ Check the connection and discovered prompts with `/mcp`. According to the
 [Gemini CLI MCP guide](https://geminicli.com/docs/tools/mcp-server/#mcp-prompts-as-slash-commands),
 Gemini CLI can invoke discovered MCP prompts by name. For example, use `/next`
 if it appears under AgentHaven's prompts.
+
+## Qwen Code
+
+Run `agenthaven connect qwen` to write the user-level MCP configuration to
+`~/.qwen/settings.json` (preserving other settings and servers). To configure
+it manually, merge this entry into the existing `mcpServers` object:
+
+```json
+{
+  "mcpServers": {
+    "agenthaven": {
+      "command": "npx",
+      "args": ["-y", "agenthaven@latest", "mcp", "--agent", "qwen"]
+    }
+  }
+}
+```
+
+Use `qwen mcp list` or restart Qwen Code and check `/mcp`. Qwen Code's own
+MCP policies still apply; see the [Qwen Code MCP guide](https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/).
+AgentHaven changes only the user-level entry. To remove it, run
+`agenthaven connect --off qwen`.
 
 ## Cursor
 

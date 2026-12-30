@@ -341,7 +341,13 @@ function exportCmd(ctx) {
   const file = path.resolve(out);
   // Write next to the target, then rename: a reader never sees half an export.
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, r.text);
+  try {
+    fs.writeFileSync(tmp, r.text);
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+    const folder = path.dirname(file);
+    throw Object.assign(new Error(`The folder ${folder} does not exist. Create it before exporting.`), { code: err.code });
+  }
   fs.renameSync(tmp, file);
   ctx.print({ file, format: r.format, tasks: r.tasks, notes: r.notes, archived: r.archived, bytes: r.bytes }, (x) => `Exported ${x.tasks} task(s)${x.archived ? `, ${x.archived} archived task(s)` : ''} and ${x.notes} note(s) as ${x.format} to ${x.file}`);
   return EXIT.OK;

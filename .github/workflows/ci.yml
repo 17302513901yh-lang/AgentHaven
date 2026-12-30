@@ -24,7 +24,9 @@ jobs:
           - { os: ubuntu-latest, node: 22 }
           - { os: ubuntu-latest, node: 24 }
           - { os: windows-latest, node: 22 }
-          - { os: macos-latest, node: 22 }
+          # An Intel Mac: GitHub is often short of Apple-chip runners, and these tests are about
+          # Node.js and the Mac file system. The app that ships is still built on an Apple chip.
+          - { os: macos-26-intel, node: 22 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +46,11 @@ jobs:
       matrix:
         include:
           - { name: windows, os: windows-latest, script: "dist:win" }
-          - { name: macos, os: macos-latest, script: "dist:mac" }
+          # A pull request only proves that the app can be packaged, so an Intel Mac will do.
+          # The app people download is built from main, on an Apple chip.
+          - name: macos
+            os: ${{ github.event_name == 'pull_request' && 'macos-26-intel' || 'macos-latest' }}
+            script: "dist:mac"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -155,7 +161,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+      - uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         if: steps.release.outputs.ready == 'true'
         with:
           tag_name: ${{ steps.release.outputs.tag }}

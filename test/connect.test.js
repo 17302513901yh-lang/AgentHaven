@@ -47,6 +47,66 @@ test('autoConnect: connects every installed app, then has nothing left to do', (
   assert.ok(connect.detect({ entryFor, ...opts }).filter((x) => x.installed).every((x) => x.state === 'connected'));
 });
 
+test('Qwen Code: detect, connect, repair and disconnect preserve user settings', (t) => {
+  const { home, opts, entryFor, c } = fakeHome();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  for (const platform of ['darwin', 'linux', 'win32']) {
+    assert.equal(connect.clients({ ...opts, platform }).qwen.file, path.join(home, '.qwen', 'settings.json'));
+  }
+  assert.equal(state(connect.detect({ entryFor, ...opts }), 'qwen'), 'not-installed');
+  assert.equal(fs.existsSync(path.dirname(c.qwen.file)), false);
+  fs.mkdirSync(path.dirname(c.qwen.file));
+  const original = JSON.stringify({ general: { preferredEditor: 'vim' }, mcpServers: { other: { command: 'other-server' } } });
+  fs.writeFileSync(c.qwen.file, original);
+  assert.equal(state(connect.detect({ entryFor, ...opts }), 'qwen'), 'not-connected');
+  assert.deepEqual(connect.autoConnect({ entryFor, ...opts }), [{ id: 'qwen', label: 'Qwen Code', action: 'connected' }]);
+  const read = () => JSON.parse(fs.readFileSync(c.qwen.file, 'utf8'));
+  assert.deepEqual(read(), { ...JSON.parse(original), mcpServers: { other: { command: 'other-server' }, agenthaven: entryFor('qwen') } });
+  assert.equal(fs.readFileSync(`${c.qwen.file}.agenthaven-backup`, 'utf8'), original);
+  assert.equal(state(connect.detect({ entryFor, ...opts }), 'qwen'), 'connected');
+  assert.deepEqual(connect.autoConnect({ entryFor, ...opts }), []);
+  const outdated = read();
+  outdated.mcpServers.agenthaven = { command: '/gone/node', args: ['old'] };
+  fs.writeFileSync(c.qwen.file, JSON.stringify(outdated));
+  assert.equal(state(connect.detect({ entryFor, ...opts }), 'qwen'), 'outdated');
+  assert.deepEqual(connect.autoConnect({ entryFor, ...opts }), [{ id: 'qwen', label: 'Qwen Code', action: 'repaired' }]);
+  assert.deepEqual(read().mcpServers.agenthaven, entryFor('qwen'));
+  assert.equal(connect.uninstall('qwen', opts).removed, true);
+  assert.deepEqual(read(), JSON.parse(original));
+  assert.deepEqual(connect.autoConnect({ entryFor, off: ['qwen'], ...opts }), []);
+});
+
+test('Qwen Code: broken settings are neither connected nor overwritten', (t) => {
+  const { home, opts, entryFor, c } = fakeHome();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(path.dirname(c.qwen.file));
+  fs.writeFileSync(c.qwen.file, '{ broken');
+  assert.equal(state(connect.detect({ entryFor, ...opts }), 'qwen'), 'broken-config');
+  assert.deepEqual(connect.autoConnect({ entryFor, ...opts }), []);
+  assert.throws(() => connect.install('qwen', entryFor('qwen'), opts), { code: 'BROKEN_CONFIG' });
+  assert.throws(() => connect.uninstall('qwen', opts), { code: 'BROKEN_CONFIG' });
+  assert.equal(fs.readFileSync(c.qwen.file, 'utf8'), '{ broken');
+});
+
+test('Qwen Code: CLI connects, lists, and disconnects in an isolated home', (t) => {
+  const { home, c } = fakeHome();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const { execFileSync } = require('node:child_process');
+  const env = { ...process.env, HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData'), XDG_CONFIG_HOME: path.join(home, '.config'), CODEX_HOME: path.join(home, '.codex'), AGENTHAVEN_HOME: path.join(home, 'board') };
+  const run = (...args) => execFileSync(process.execPath, [path.join(__dirname, '..', 'bin', 'agenthaven.js'), 'connect', ...args], { env, encoding: 'utf8' });
+  fs.mkdirSync(path.dirname(c.qwen.file));
+  const original = { general: { theme: 'Dark' }, mcpServers: { other: { command: 'other-server' } } };
+  fs.writeFileSync(c.qwen.file, JSON.stringify(original));
+  assert.match(run('--list'), /Qwen Code\s+○ not connected/);
+  assert.match(run('qwen'), /Qwen Code: connected/);
+  assert.match(run('--list'), /Qwen Code\s+✓ connected/);
+  const cfg = JSON.parse(fs.readFileSync(c.qwen.file, 'utf8'));
+  assert.deepEqual(cfg.mcpServers.agenthaven.args.slice(1, 4), ['mcp', '--agent', 'qwen']);
+  assert.match(run('--off', 'qwen'), /Disconnected Qwen Code/);
+  assert.match(run('--list'), /Qwen Code\s+○ not connected/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(c.qwen.file, 'utf8')), original);
+});
+
 test('repair: an entry that points to a moved or old app is outdated and gets fixed', () => {
   const { opts, entryFor, c } = fakeHome();
   fs.mkdirSync(path.dirname(c.cursor.file), { recursive: true });
@@ -102,6 +162,7 @@ test('HTTP: auto-connect at start, disconnect is remembered, agents may not chan
   const { opts, entryFor, c } = fakeHome();
   fs.mkdirSync(path.join(opts.home, '.cursor'), { recursive: true });
   fs.mkdirSync(path.join(opts.home, '.gemini'), { recursive: true });
+  fs.mkdirSync(path.join(opts.home, '.qwen'), { recursive: true });
   const dataDir = tmp('ah-conn-data-');
   const { server, url } = await start({ dataDir, dream: false, connections: { entryFor, auto: true, clientOpts: opts } });
   const call = async (method, p, body, headers = {}) => {
@@ -112,7 +173,9 @@ test('HTTP: auto-connect at start, disconnect is remembered, agents may not chan
     let r = await call('GET', '/api/connections');
     assert.equal(r.status, 200);
     assert.equal(r.body.managed, true);
-    assert.deepEqual(r.body.lastAuto.results.map((x) => x.id).sort(), ['cursor', 'gemini']);
+    assert.deepEqual(r.body.lastAuto.results.map((x) => x.id).sort(), ['cursor', 'gemini', 'qwen']);
+    assert.equal(r.body.clients.find((x) => x.id === 'qwen').label, 'Qwen Code');
+    assert.equal(state(r.body.clients, 'qwen'), 'connected');
     assert.equal(state(r.body.clients, 'cursor'), 'connected');
 
     r = await call('DELETE', '/api/connections/cursor', null, { 'X-AgentHaven-Agent': 'codex' });
@@ -128,6 +191,16 @@ test('HTTP: auto-connect at start, disconnect is remembered, agents may not chan
     r = await call('POST', '/api/connections', { client: 'cursor' });
     assert.equal(r.status, 201);
     assert.equal(state(r.body.clients, 'cursor'), 'connected');
+    assert.deepEqual(r.body.off, []);
+
+    r = await call('DELETE', '/api/connections/qwen');
+    assert.equal(state(r.body.clients, 'qwen'), 'not-connected');
+    assert.deepEqual(r.body.off, ['qwen']);
+    r = await call('PATCH', '/api/connections', { auto: true });
+    assert.equal(state(r.body.clients, 'qwen'), 'not-connected');
+    r = await call('POST', '/api/connections', { client: 'qwen' });
+    assert.equal(r.status, 201);
+    assert.equal(state(r.body.clients, 'qwen'), 'connected');
     assert.deepEqual(r.body.off, []);
 
     r = await call('POST', '/api/connections', { client: 'nope' });

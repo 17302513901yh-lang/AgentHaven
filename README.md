@@ -54,7 +54,15 @@ Open the dashboard at <http://127.0.0.1:4777>, set a goal and add a few tasks. T
 
 On Claude Code before 2.1.275, use `/plugin marketplace add laaielichter/AgentHaven` and then `/plugin install agenthaven@agenthaven`. Then type `/agenthaven:next`. See [the Claude Code plugin](#the-claude-code-plugin).
 
-**Any other MCP client** (Codex, Gemini CLI, Cursor, VS Code, Zed, …) runs the same plugin with `npx`:
+**Gemini CLI: install the extension** (MCP tools, board context and three hooks):
+
+```sh
+gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension
+```
+
+Restart Gemini CLI and ask it to take the next task. See [the Gemini CLI extension](#the-gemini-cli-extension).
+
+**Any other MCP client** (Codex, Cursor, VS Code, Zed, …) runs the same plugin with `npx`:
 
 ```sh
 npx -y agenthaven@latest mcp --agent codex
@@ -73,7 +81,7 @@ For manual configuration, see the [MCP client setup guide](docs/guides/clients.m
 
 | Problem when several agents share a project | What AgentHaven does |
 |---|---|
-| Two agents edit the same files and overwrite each other | **File claims**: a task lists its files; nobody else can claim overlapping work while it is active. In Claude Code, the plugin refuses the edit itself |
+| Two agents edit the same files and overwrite each other | **File claims**: a task lists its files; nobody else can claim overlapping work while it is active. In Claude Code and Gemini CLI, the hooks refuse the edit itself |
 | An agent crashes or its session ends, and its task stays "in progress" forever | **Leases**: a claim expires after 30 minutes without a sign of life and the task goes back on the board with a note |
 | Agents pick random work, or start before the groundwork is done | **`next_task`**: hands out the most important task an agent can start now (priority, dependencies done, files free, matching skills) |
 | An agent says "done" when it is not, or approves its own work | **Acceptance criteria** must all be checked, and tasks marked *review* need approval from someone else |
@@ -100,14 +108,14 @@ For manual configuration, see the [MCP client setup guide](docs/guides/clients.m
 
 ## Status
 
-Alpha (the current version is on the [Releases page](https://github.com/laaielichter/AgentHaven/releases)): agent apps connect by themselves (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI, Codex, LM Studio, Zed); a desktop app for Windows and macOS with updates from the dashboard, multiple workspaces and a live dashboard; a Claude Code plugin with hooks and slash commands. Installers are signed once the signing secrets are configured (see below).
+Alpha (the current version is on the [Releases page](https://github.com/laaielichter/AgentHaven/releases)): agent apps connect by themselves (Claude Desktop, Claude Code, Cursor, VS Code, Windsurf, Gemini CLI, Qwen Code, Codex, LM Studio, Zed); a desktop app for Windows and macOS with updates from the dashboard, multiple workspaces and a live dashboard; a Claude Code plugin with hooks and slash commands. Installers are signed once the signing secrets are configured (see below).
 
 ## Install
 
 **Desktop app:** download the `.exe` (Windows) or `.dmg` (macOS) from [Releases](https://github.com/laaielichter/AgentHaven/releases), or as an artifact of the latest CI run.
 Unsigned builds: on Windows choose *More info → Run anyway*; on macOS right-click the app and choose *Open*.
 
-**Agents connect by themselves.** At start the desktop app finds the agent apps on your computer (Claude Desktop, Claude Code, Cursor, VS Code with Copilot, Windsurf, Gemini CLI, Codex, LM Studio and Zed) and adds AgentHaven to their MCP settings. A banner says which ones; restart those apps once. Agent apps you install later are connected within 10 minutes, and connections that point to an old copy of AgentHaven (after you move or update the app) are repaired. Every other setting is kept, files with comments are read too, and a `.agenthaven-backup` copy is made. Claude Code with [the plugin](#the-claude-code-plugin) is left alone, so its tools do not show twice.
+**Agents connect by themselves.** At start the desktop app finds the agent apps on your computer (Claude Desktop, Claude Code, Cursor, VS Code with Copilot, Windsurf, Gemini CLI, Qwen Code, Codex, LM Studio and Zed) and adds AgentHaven to their MCP settings. A banner says which ones; restart those apps once. Agent apps you install later are connected within 10 minutes, and connections that point to an old copy of AgentHaven (after you move or update the app) are repaired. Every other setting is kept, files with comments are read too, and a `.agenthaven-backup` copy is made. Claude Code with [the plugin](#the-claude-code-plugin) is left alone, so its tools do not show twice.
 
 The **Connect agents** button in the dashboard header shows every app and its state, with *Connect*, *Reconnect* and *Disconnect*, and a switch to turn the automatic connection off. An app you disconnect stays disconnected. From a terminal: `agenthaven connect` (all installed apps), `agenthaven connect cursor codex`, `agenthaven connect --list`, `agenthaven connect --off cursor`. For JetBrains and other MCP clients use *Agents → Copy MCP Config*.
 
@@ -225,7 +233,7 @@ task_f6546156eb63  P2  todo     -             Docs for the retry  [not ready: wa
 - **`agenthaven brief`**: what changed on the board since your last brief, the tasks you hold, what is ready for your skills and which questions and reviews wait for you.
 - **`agenthaven task search <words>`**: looks in titles, descriptions, criteria, comments, handoffs, questions, answers and notes, ranked, with a snippet of the place that matched.
 - **`agenthaven doctor`**: checks the lock, the workspace file and its backup, expired claims, dead references, reservations, the archive, worktrees, the linked folder, the plugin files and the agent apps. Every finding has a fix line; `--fix` does the safe ones.
-- **`agenthaven export` and `import`**: `export --format json|jsonl|markdown --out file` backs a board up (or prints it for people); `import <file> --merge|--replace --dry-run` reads it back. An import is treated as untrusted: every record is validated, Guard runs on every text, and agents, the lead, check commands and webhooks are never imported.
+- **`agenthaven export` and `import`**: `export --format json|jsonl|markdown --out file` backs a board up (or prints it for people). Create the destination folder before using `--out`. `import <file> --merge|--replace --dry-run` reads it back. An import is treated as untrusted: every record is validated, Guard runs on every text, and agents, the lead, check commands and webhooks are never imported.
 - **`agenthaven templates`**: a person saves a template (`agenthaven templates set bug --criteria "regression test added; changelog updated" --priority 1 --review`), and agents use it with `agenthaven task create --template bug` or `create_task { template: "bug" }`.
 
 ## Landing: from "done" to merged
@@ -275,6 +283,27 @@ The plugin bundles the MCP server above with slash commands and three hooks. It 
 | **Stop hook** | When you are about to stop while holding a task you have gone quiet on, asks once for `report_progress`, `submit_for_review` or `handoff_task` |
 
 The hooks fail open: if AgentHaven cannot answer, Claude Code carries on as if they were not there. They tell sessions apart by agent name and folder, so two Claude Code sessions in the *same* folder do not block each other; give parallel sessions their own worktree (`create_worktree`). Other editors can call the same hooks with `agenthaven hook session-start|pre-tool-use|stop`, which reads the hook input as JSON on stdin. For every agent that commits, `agenthaven hook install-pre-commit` adds a [git pre-commit guard](docs/guides/reservations.md) with the same rule.
+
+## The Gemini CLI extension
+
+Install with `gemini extensions install https://github.com/laaielichter/AgentHaven --ref gemini-extension` (Node.js 20 or later). That branch holds the latest release. For a local checkout, build the extension folder first:
+
+```sh
+node scripts/gemini-extension.js ../agenthaven-gemini-extension
+gemini extensions install ../agenthaven-gemini-extension
+```
+
+Choose a new output directory each time; the builder refuses an existing directory. Do not install the repository root as a Gemini extension: it is the Claude Code plugin root, and Gemini's hooks must stay separate from it. Restart Gemini CLI, then use `gemini mcp list` to check the AgentHaven server. Review the extension trust prompt before enabling its hooks. No other server or model configuration is required by AgentHaven.
+
+| Part | What it does |
+|---|---|
+| **SessionStart hook** | Briefs the session on the board, its goal, held and ready tasks, and other agents' claims |
+| **BeforeTool hook** | Refuses `write_file` and `replace` on a file another agent has claimed or reserved |
+| **AfterAgent hook** | Asks once for progress, review or handoff when a held task's lease is about to expire |
+
+The extension uses the board identity `gemini-cli`. If you have already connected AgentHaven through the desktop app or manually, remove the previous `mcpServers.agenthaven` entry from Gemini settings first (`agenthaven connect --off gemini` removes the managed entry and keeps desktop auto-connect from restoring it). A settings-defined server overrides an extension's server of the same name; the old identity would not match the new hooks. The default workspace is shared with your other AgentHaven clients; set `AGENTHAVEN_WORKSPACE` consistently for every client when using a different workspace.
+
+Like the Claude Code hooks, Gemini hooks fail open when the board cannot answer. They cover the editor's named file-editing tools, not arbitrary shell commands; for Git commits use the [pre-commit guard](docs/guides/reservations.md). Keep separate worktrees for independent sessions.
 
 ## Working together across vendors
 
@@ -437,4 +466,4 @@ Thanks to everyone who has contributed: [@jdotc1](https://github.com/jdotc1), [@
 
 ## License
 
-MIT — see [LICENSE](LICENSE). AgentHaven is made by [laaielichter](https://github.com/laaielichter).
+MIT — see [LICENSE](LICENSE). Everything in AgentHaven is free: no paid version, no account and no paid service needed. AgentHaven is made by [laaielichter](https://github.com/laaielichter).

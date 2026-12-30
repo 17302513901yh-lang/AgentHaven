@@ -1,0 +1,12 @@
+{
+  "name": "agenthaven",
+  "version": "0.13.0",
+  "description": "A shared local work board with file claims, leases, review gates and handoffs across AI agents.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "agenthaven": {
+      "command": "node",
+      "args": ["${extensionPath}/bin/agenthaven.js", "mcp", "--agent", "gemini-cli"]
+    }
+  }
+}
