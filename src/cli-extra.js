@@ -94,6 +94,7 @@ async function follow(s, id) {
 // Commands that may create a workspace on purpose keep their behaviour.
 const needsKnownWorkspace = (cmd, rest) => ['reserve', 'release', 'reservations', 'stale', 'restore', 'relate'].includes(cmd)
   || (cmd === 'archive' && (!rest.length || rest[0] === 'list'))
+  || ['policy', 'dod', 'webhooks'].includes(cmd)
   || (cmd === 'land' && ['status', 'queue', 'config'].includes(rest[0]));
 
 // Returns the value to print, or a promise of it.

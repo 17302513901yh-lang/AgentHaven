@@ -272,6 +272,8 @@ If `--workspace` names an unknown workspace, `reserve`, `release`, `reservations
 - **Definition of Done** (`agenthaven dod add "Tests pass"`): criteria that every new task and subtask gets. Only a person changes the list.
 - **Webhooks** (`agenthaven webhooks add <url> events=task.done`): the server POSTs board events as JSON, signed with HMAC-SHA256, to this computer by default; another host needs `allow-remote` and https. See the [webhooks guide](docs/guides/webhooks.md).
 
+If `--workspace` names an unknown workspace, `webhooks`, `dod` and `policy` list the existing workspaces and exit with code 1 without creating a new one.
+
 ## The Claude Code plugin
 
 The plugin bundles the MCP server above with slash commands and three hooks. It runs on Node.js 20 or later; without Node.js it uses the runtime built into the [desktop app](#install): the hooks start through it, and the app connects Claude Code's MCP tools itself (and removes that entry again once Node.js is installed, so the tools never show twice).

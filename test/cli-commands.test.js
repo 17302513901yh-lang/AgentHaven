@@ -173,6 +173,42 @@ test('checks refuses an unknown workspace without creating it', () => {
   assert.ok(!fs.existsSync(path.join(home, 'mian.json')), 'unknown workspace was not created');
 });
 
+test('webhooks, dod and policy refuse an unknown workspace without creating it', () => {
+  const { home, run } = fixture();
+  const cases = [
+    ['webhooks'], ['webhooks', 'list'], ['webhooks', 'add', 'http://127.0.0.1:9000/hook'],
+    ['webhooks', 'remove', 'wh_test'], ['webhooks', 'test', 'wh_test'],
+    ['dod'], ['dod', 'add', 'tests pass'], ['dod', 'remove', '1'], ['dod', 'clear'],
+    ['policy'], ['policy', 'staleHours=12'], ['policy', 'archiveDays=7'],
+  ];
+  for (const args of cases) {
+    const bad = run(...args, '--workspace', 'typo');
+    assert.equal(bad.status, 1, args.join(' '));
+    assert.equal(bad.stdout, '', args.join(' '));
+    assert.match(bad.stderr, /no workspace named "typo"; existing workspaces: default/, args.join(' '));
+    assert.deepEqual(fs.readdirSync(home), [], args.join(' '));
+  }
+});
+
+test('webhooks, dod and policy read and change the selected workspace', () => {
+  const { home, share, run } = fixture();
+  assert.equal(run('link', share, '--workspace', 'main').status, 0);
+  const inMain = (...args) => {
+    const result = run(...args, '--workspace', 'main');
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+
+  const url = 'http://127.0.0.1:9000/hook';
+  inMain('webhooks', 'add', url);
+  assert.equal(inMain('webhooks', 'list').webhooks[0].url, url);
+  inMain('dod', 'add', 'tests pass');
+  assert.deepEqual(inMain('dod').dod, ['tests pass']);
+  inMain('policy', 'staleHours=12');
+  assert.equal(inMain('policy').staleHours, 12);
+  assert.ok(!fs.existsSync(path.join(home, 'default.json')));
+});
+
 test('runner, run, runs and diff refuse a misspelled workspace without creating it', () => {
   const { home, run } = fixture();
   for (const args of [['runner', 'max=3'], ['run', 'task_1234'], ['runs'], ['diff', 'task_1234']]) {
