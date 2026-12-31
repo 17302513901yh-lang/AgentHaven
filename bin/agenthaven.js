@@ -28,7 +28,7 @@ if (cmd !== 'hook' && !BOARD_COMMANDS.has(cmd)) {
     const a = args[i];
     if (!a.startsWith('--')) continue;
     const name = a.slice(2);
-    if (!VALUE_FLAGS.has(name) && !SWITCH_FLAGS.has(name) && name !== 'off') fail(`unknown option --${name}; run \`agenthaven help\` for the options this command takes`);
+    if (!VALUE_FLAGS.has(name) && !SWITCH_FLAGS.has(name) && !(cmd === 'status' && name === 'json') && name !== 'off') fail(`unknown option --${name}; run \`agenthaven help\` for the options this command takes`);
     if (VALUE_FLAGS.has(name) && (i + 1 >= args.length || args[i + 1].startsWith('--'))) {
       if (cmd === 'checks' && args.includes('--clear')) continue;
       fail(`--${name} needs a value; run \`agenthaven help\` for the options this command takes`);
@@ -79,7 +79,7 @@ Usage:
   agenthaven sync         [--watch] [--workspace name]       apply WORKBOARD.md Inbox commands and rewrite the board
   agenthaven instructions [--workspace name]                 text to paste into AGENTS.md, CLAUDE.md, GEMINI.md, ...
   agenthaven board        [--workspace name]                 print the board as Markdown
-  agenthaven status       [--workspace name]                 short summary: goal, counts, who works on what, what waits on a human
+  agenthaven status       [--workspace name] [--json]        short summary: goal, counts, who works on what, what waits on a human
   agenthaven repo <path> [--base main]                       human: the git repository this board works on
   agenthaven checks ["<command>" ...] [--workspace name]    list saved checks, or replace them with the commands given
   agenthaven checks --clear [--workspace name]              clear saved checks
@@ -325,22 +325,39 @@ switch (require('../src/cli-extra').COMMANDS.includes(cmd) ? 'extra' : cmd) {
     requireKnownWorkspace(workspace);
     const st = s.stats();
     const c = st.counts;
+    const working = s.listAgents().filter((a) => a.tasks.length)
+      .map((a) => ({ name: a.name, tasks: a.tasks.map((t) => ({ id: t.id, title: t.title, status: t.status })) }));
+    const waiting = [];
+    for (const t of s.listTasks()) {
+      if (t.status === 'done') continue;
+      for (const q of t.questions) if (!q.answer && q.to === 'humans') waiting.push({ id: t.id, title: t.title, kind: 'question', text: q.text });
+      if (t.escalated) waiting.push({ id: t.id, title: t.title, kind: 'escalated', reason: t.escalated.reason });
+      if (t.status === 'review') waiting.push({ id: t.id, title: t.title, kind: 'review', reviewer: t.reviewer || null });
+    }
+    if (has('json')) {
+      console.log(JSON.stringify({
+        workspace,
+        goal: st.goal ? { text: st.goal.text, doneWhen: st.goal.doneWhen ?? null } : null,
+        counts: c,
+        working,
+        waiting,
+      }, null, 2));
+      break;
+    }
     const lines = [];
     if (st.goal) lines.push(`Goal: ${st.goal.text}${st.goal.doneWhen ? ` (done when: ${st.goal.doneWhen})` : ''}`);
     lines.push(`Board: ${c.todo} to do, ${c.doing} doing, ${c.blocked} blocked, ${c.review} in review, ${c.done} done.`);
     if (!st.total) lines.push('The board is empty.');
     else if (st.complete) lines.push('Every task is done.');
-    const working = s.listAgents().filter((a) => a.tasks.length)
-      .map((a) => `${a.name} → ${a.tasks.map((t) => `"${t.title}" (${t.status})`).join(', ')}`);
-    lines.push(working.length ? `Working:\n  ${working.join('\n  ')}` : 'Nobody holds a task.');
-    const waiting = [];
-    for (const t of s.listTasks()) {
-      if (t.status === 'done') continue;
-      for (const q of t.questions) if (!q.answer && q.to === 'humans') waiting.push(`❓ ${t.id} "${t.title}" — question to humans: ${q.text}`);
-      if (t.escalated) waiting.push(`⚠ ${t.id} "${t.title}" — escalated: ${t.escalated.reason}`);
-      if (t.status === 'review') waiting.push(`⏳ ${t.id} "${t.title}" — ${t.reviewer ? `in review with ${t.reviewer}` : 'in review, waiting for a reviewer'}`);
-    }
-    lines.push(waiting.length ? `Waiting on a human:\n  ${waiting.join('\n  ')}` : 'Nothing waits on a human.');
+    lines.push(working.length
+      ? `Working:\n  ${working.map((a) => `${a.name} → ${a.tasks.map((t) => `"${t.title}" (${t.status})`).join(', ')}`).join('\n  ')}`
+      : 'Nobody holds a task.');
+    const waitingLines = waiting.map((w) => w.kind === 'question'
+      ? `❓ ${w.id} "${w.title}" — question to humans: ${w.text}`
+      : w.kind === 'escalated'
+        ? `⚠ ${w.id} "${w.title}" — escalated: ${w.reason}`
+        : `⏳ ${w.id} "${w.title}" — ${w.reviewer ? `in review with ${w.reviewer}` : 'in review, waiting for a reviewer'}`);
+    lines.push(waitingLines.length ? `Waiting on a human:\n  ${waitingLines.join('\n  ')}` : 'Nothing waits on a human.');
     console.log(lines.join('\n'));
     break;
   }

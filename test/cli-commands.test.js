@@ -363,3 +363,36 @@ test('link refuses a folder already shared by another workspace (#269)', () => {
   assert.equal(created.status, 0, 'a new workspace can link a free folder');
   assert.match(fs.readFileSync(path.join(free, 'WORKBOARD.md'), 'utf8'), /^# Workboard — mian/);
 });
+
+test('status --json gives scripts one object without changing the text output', () => {
+  const { home, run } = fixture();
+  const { Store } = require('../src/store');
+  const s = new Store({ dataDir: home });
+  s.setGoal({ actor: 'you', text: 'Ship the board', doneWhen: 'all tasks done' });
+  const t = s.createTask({ title: 'Fix retry bug', actor: 'you' });
+  s.claimTask(t.id, { actor: 'claude' });
+  s.askQuestion(t.id, { actor: 'claude', to: 'humans', question: 'Which runner should CI use?' });
+
+  const json = run('status', '--json');
+  assert.equal(json.status, 0, json.stderr);
+  const j = JSON.parse(json.stdout);
+  assert.equal(j.workspace, 'default');
+  assert.deepEqual(j.goal, { text: 'Ship the board', doneWhen: 'all tasks done' });
+  assert.deepEqual(j.counts, { todo: 0, doing: 0, blocked: 1, review: 0, done: 0 });
+  assert.deepEqual(j.working.map((a) => [a.name, a.tasks.map((x) => [x.title, x.status])]), [['claude', [['Fix retry bug', 'blocked']]]]);
+  assert.equal(j.waiting.length, 1);
+  assert.equal(j.waiting[0].kind, 'question');
+  assert.equal(j.waiting[0].text, 'Which runner should CI use?');
+
+  const text = run('status');
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /Goal: Ship the board \(done when: all tasks done\)/);
+  assert.match(text.stdout, /Board: 0 to do, 0 doing, 1 blocked/);
+  assert.match(text.stdout, /claude → "Fix retry bug" \(blocked\)/);
+  assert.match(text.stdout, /question to humans: Which runner should CI use\?/);
+  assert.doesNotMatch(text.stdout, /\{/);
+
+  const bad = run('status', '--bogus');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /unknown option --bogus/);
+});

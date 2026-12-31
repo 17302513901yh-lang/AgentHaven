@@ -128,6 +128,7 @@ The **Connect agents** button in the dashboard header shows every app and its st
 node bin/agenthaven.js --version             # print the AgentHaven version
 node bin/agenthaven.js serve                 # dashboard at http://127.0.0.1:4777
 node bin/agenthaven.js status                # short summary: goal, counts, who works on what, what waits on a human
+node bin/agenthaven.js status --json         # the same summary as one JSON object, for scripts and status bars
 node bin/agenthaven.js task ready --agent me # the tasks you can start now (see "Working from the terminal")
 node bin/agenthaven.js doctor                # check the workspace and the install; every finding says how to fix it
 node bin/agenthaven.js config --agent claude # MCP config snippet for your agent
