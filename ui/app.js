@@ -243,12 +243,30 @@ setInterval(() => { if (!document.querySelector('dialog[open]')) refresh(); }, 3
 
 // ---- task dialog ---------------------------------------------------------------
 
-function selectTab(name) {
-  $$('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+function selectTab(name, focus = false) {
+  const tabs = $$('.tabs [role=tab]');
+  tabs.forEach((b) => {
+    const on = b.dataset.tab === name;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+    if (on && focus) b.focus();
+  });
   $$('.tab').forEach((p) => { p.hidden = p.dataset.panel !== name; });
   tabOpened(name);
 }
-$$('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => selectTab(b.dataset.tab)));
+const tabButtons = $$('.tabs [role=tab]');
+tabButtons.forEach((b, i) => {
+  b.addEventListener('click', () => selectTab(b.dataset.tab));
+  b.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step) {
+      e.preventDefault();
+      selectTab(tabButtons[(i + step + tabButtons.length) % tabButtons.length].dataset.tab, true);
+    }
+    if (e.key === 'Home') { e.preventDefault(); selectTab(tabButtons[0].dataset.tab, true); }
+    if (e.key === 'End') { e.preventDefault(); selectTab(tabButtons[tabButtons.length - 1].dataset.tab, true); }
+  });
+});
 
 function sparkline(points) {
   const svg = document.createElementNS(SVG, 'svg');

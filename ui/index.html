@@ -192,15 +192,15 @@
     <div id="dlg-lessons" class="lessons" hidden></div>
     <div id="dlg-escalated" class="banner bad" hidden><span id="dlg-escalated-text"></span> <button type="button" id="dlg-resolve" class="ghost">Resolve</button></div>
     <div class="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="details" aria-selected="true">Details</button>
-      <button type="button" role="tab" data-tab="criteria">Criteria <span id="tab-criteria-n"></span></button>
-      <button type="button" role="tab" data-tab="comments">Comments <span id="tab-comments-n"></span></button>
-      <button type="button" role="tab" data-tab="agent">Agent</button>
-      <button type="button" role="tab" data-tab="changes">Changes <span id="tab-changes-n"></span></button>
-      <button type="button" role="tab" data-tab="metrics">Progress</button>
-      <button type="button" role="tab" data-tab="history">History</button>
+      <button type="button" role="tab" id="tab-details" data-tab="details" aria-selected="true" aria-controls="panel-details" tabindex="0">Details</button>
+      <button type="button" role="tab" id="tab-criteria" data-tab="criteria" aria-selected="false" aria-controls="panel-criteria" tabindex="-1">Criteria <span id="tab-criteria-n"></span></button>
+      <button type="button" role="tab" id="tab-comments" data-tab="comments" aria-selected="false" aria-controls="panel-comments" tabindex="-1">Comments <span id="tab-comments-n"></span></button>
+      <button type="button" role="tab" id="tab-agent" data-tab="agent" aria-selected="false" aria-controls="panel-agent" tabindex="-1">Agent</button>
+      <button type="button" role="tab" id="tab-changes" data-tab="changes" aria-selected="false" aria-controls="panel-changes" tabindex="-1">Changes <span id="tab-changes-n"></span></button>
+      <button type="button" role="tab" id="tab-metrics" data-tab="metrics" aria-selected="false" aria-controls="panel-metrics" tabindex="-1">Progress</button>
+      <button type="button" role="tab" id="tab-history" data-tab="history" aria-selected="false" aria-controls="panel-history" tabindex="-1">History</button>
     </div>
-    <div class="tab" data-panel="details">
+    <div class="tab" id="panel-details" role="tabpanel" aria-labelledby="tab-details" data-panel="details">
       <div class="grid2">
         <label class="span2">Title <input name="title" required maxlength="200"></label>
         <label class="span2">Description <textarea name="description" rows="4" placeholder="Goal, context, constraints, how to verify"></textarea></label>
@@ -218,18 +218,18 @@
         </fieldset>
       </div>
     </div>
-    <div class="tab" data-panel="criteria" hidden>
+    <div class="tab" id="panel-criteria" role="tabpanel" aria-labelledby="tab-criteria" data-panel="criteria" hidden>
       <ul id="dlg-criteria" class="criteria"></ul>
       <div class="row"><input id="crit-new" placeholder="New acceptance criterion" class="grow" maxlength="500"><button type="button" id="crit-add" class="ghost">Add</button></div>
       <p class="m">Criteria are saved with the task. All must be checked before the task can be done.</p>
     </div>
-    <div class="tab" data-panel="comments" hidden>
+    <div class="tab" id="panel-comments" role="tabpanel" aria-labelledby="tab-comments" data-panel="comments" hidden>
       <ul id="dlg-questions" class="thread"></ul>
       <ul id="dlg-comments" class="thread"></ul>
       <div class="row"><textarea id="comment-new" rows="2" class="grow" placeholder="Comment (use @name to reach an agent)"></textarea>
         <div class="stack"><button type="button" id="comment-add">Comment</button><button type="button" id="question-add" class="ghost" title="The agent holding the task waits for the answer">Ask question</button></div></div>
     </div>
-    <div class="tab" data-panel="agent" hidden>
+    <div class="tab" id="panel-agent" role="tabpanel" aria-labelledby="tab-agent" data-panel="agent" hidden>
       <div id="agent-start" class="stack" hidden>
         <div class="row"><label class="sr" for="agent-choice">Agent</label><select id="agent-choice" class="grow"></select><button type="button" id="agent-go">Start agent</button></div>
         <div id="agent-extra"><label class="sr" for="agent-prompt">Extra instructions</label><textarea id="agent-prompt" class="full" rows="2" placeholder="Anything the task does not say yet (optional)"></textarea></div>
@@ -243,17 +243,17 @@
         <div class="row" id="run-tell-row"><label class="sr" for="run-tell">Message to the agent</label><input id="run-tell" class="grow" maxlength="8000" autocomplete="off"><button type="button" id="run-send" class="ghost">Send</button></div>
       </div>
     </div>
-    <div class="tab" data-panel="changes" hidden>
+    <div class="tab" id="panel-changes" role="tabpanel" aria-labelledby="tab-changes" data-panel="changes" hidden>
       <p id="diff-head" class="m" role="status" aria-live="polite"></p>
       <div id="diff-send-row" class="row" hidden><span class="grow"></span><button type="button" id="diff-send"></button></div>
       <div id="diff-files"></div>
     </div>
-    <div class="tab" data-panel="metrics" hidden>
+    <div class="tab" id="panel-metrics" role="tabpanel" aria-labelledby="tab-metrics" data-panel="metrics" hidden>
       <div id="dlg-progress"></div>
       <div id="dlg-code" class="code-box"></div>
       <div id="dlg-metrics" class="metrics"></div>
     </div>
-    <div class="tab" data-panel="history" hidden>
+    <div class="tab" id="panel-history" role="tabpanel" aria-labelledby="tab-history" data-panel="history" hidden>
       <ul id="dlg-history" class="thread"></ul>
     </div>
     <div class="row foot">
